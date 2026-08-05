@@ -1,30 +1,42 @@
 @import "tailwindcss";
 
 @theme {
-  --color-primary-50: #eff6ff;
-  --color-primary-100: #dbeafe;
-  --color-primary-200: #bfdbfe;
-  --color-primary-300: #93c5fd;
-  --color-primary-400: #60a5fa;
-  --color-primary-500: #3b82f6;
-  --color-primary-600: #2563eb;
-  --color-primary-700: #1d4ed8;
-  --color-primary-800: #1e40af;
-  --color-primary-900: #1e3a8a;
+  /* Warm, literary palette — ink on paper */
+  --color-paper-50: #fbf9f4;
+  --color-paper-100: #f5f1e8;
+  --color-paper-200: #ece5d6;
+  --color-paper-300: #ddd2ba;
 
-  --color-success-500: #22c55e;
-  --color-success-600: #16a34a;
+  --color-ink-400: #7a7263;
+  --color-ink-500: #5c554a;
+  --color-ink-600: #443f37;
+  --color-ink-700: #2f2b25;
+  --color-ink-800: #211e19;
+  --color-ink-900: #17140f;
 
-  --color-warning-500: #f59e0b;
-  --color-warning-600: #d97706;
+  --color-accent-400: #a8734a;
+  --color-accent-500: #8f5a33;
+  --color-accent-600: #744625;
 
-  --color-danger-500: #ef4444;
-  --color-danger-600: #dc2626;
+  --font-serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   margin: 0;
   min-height: 100vh;
-  background-color: #f1f5f9;
-  font-family: system-ui, -apple-system, sans-serif;
+  background-color: var(--color-paper-50);
+  color: var(--color-ink-700);
+  font-family: var(--font-serif);
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background-color: var(--color-accent-500);
+  color: var(--color-paper-50);
 }
