@@ -1,3 +1,5 @@
+import { useEffect, useRef, type ReactNode } from "react"
+
 /**
  * Poetry landing page.
  *
@@ -20,17 +22,72 @@ const site = {
   footerNote: "Work in progress — new poems on the way.",
 }
 
+/** A small typographic divider: hairline — diamond — hairline. */
+function Ornament({ className = "" }: { className?: string }) {
+  return (
+    <div
+      className={`flex items-center justify-center gap-4 text-accent-400 ${className}`}
+      aria-hidden="true"
+    >
+      <span className="h-px w-16 bg-current opacity-50" />
+      <span className="text-xs rotate-45 select-none">◆</span>
+      <span className="h-px w-16 bg-current opacity-50" />
+    </div>
+  )
+}
+
+/** Fades its children up into view once, respecting reduced-motion. */
+function Reveal({
+  children,
+  className = "",
+  delay = 0,
+}: {
+  children: ReactNode
+  className?: string
+  delay?: number
+}) {
+  const ref = useRef<HTMLDivElement>(null)
+
+  useEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (entry.isIntersecting) {
+            entry.target.classList.add("is-visible")
+            observer.unobserve(entry.target)
+          }
+        })
+      },
+      { threshold: 0.15, rootMargin: "0px 0px -8% 0px" },
+    )
+    observer.observe(el)
+    return () => observer.disconnect()
+  }, [])
+
+  return (
+    <div
+      ref={ref}
+      className={`reveal ${className}`}
+      style={delay ? { transitionDelay: `${delay}ms` } : undefined}
+    >
+      {children}
+    </div>
+  )
+}
+
 function Nav() {
   return (
-    <nav className="fixed top-0 inset-x-0 z-10 backdrop-blur-sm bg-paper-50/80 border-b border-paper-200">
+    <nav className="fixed top-0 inset-x-0 z-10 backdrop-blur-sm bg-paper-50/80 border-b border-paper-200/70">
       <div className="mx-auto max-w-3xl px-6 h-16 flex items-center justify-between">
         <a
           href="#top"
-          className="font-serif text-lg tracking-wide text-ink-800 hover:text-accent-600 transition-colors"
+          className="font-display text-lg font-medium tracking-wide text-ink-800 hover:text-accent-600 transition-colors"
         >
           {site.name}
         </a>
-        <div className="flex items-center gap-6 text-sm font-sans text-ink-500">
+        <div className="flex items-center gap-7 font-sans text-[0.7rem] uppercase tracking-[0.22em] text-ink-500">
           <a href="#about" className="hover:text-accent-600 transition-colors">
             About
           </a>
@@ -50,24 +107,23 @@ function Hero() {
   return (
     <header
       id="top"
-      className="min-h-screen flex flex-col justify-center px-6 pt-16"
+      className="min-h-screen flex flex-col justify-center items-center text-center px-6 pt-16"
     >
-      <div className="mx-auto max-w-3xl w-full">
-        <p className="font-sans text-sm uppercase tracking-[0.3em] text-accent-500 mb-6">
-          {site.tagline}
-        </p>
-        <h1 className="font-serif text-5xl sm:text-6xl md:text-7xl leading-[1.05] text-ink-900">
+      <div className="mx-auto max-w-2xl w-full">
+        <p className="eyebrow mb-8">{site.tagline}</p>
+        <h1 className="font-display font-medium text-6xl sm:text-7xl md:text-8xl leading-[0.95] tracking-tight text-ink-900">
           {site.name}
         </h1>
-        <p className="mt-8 font-serif text-xl sm:text-2xl leading-relaxed text-ink-500 max-w-2xl italic">
+        <Ornament className="my-10" />
+        <p className="font-serif text-xl sm:text-2xl leading-relaxed text-ink-500 italic max-w-xl mx-auto">
           {site.intro}
         </p>
         <a
           href="#about"
-          className="inline-flex items-center gap-2 mt-12 font-sans text-sm text-ink-600 hover:text-accent-600 transition-colors group"
+          className="inline-flex flex-col items-center gap-2 mt-16 font-sans text-[0.7rem] uppercase tracking-[0.22em] text-ink-400 hover:text-accent-600 transition-colors group"
         >
           Read more
-          <span className="transition-transform group-hover:translate-y-0.5">
+          <span className="text-base transition-transform group-hover:translate-y-1">
             ↓
           </span>
         </a>
@@ -76,31 +132,25 @@ function Hero() {
   )
 }
 
-function Divider() {
-  return (
-    <div className="mx-auto max-w-3xl px-6">
-      <div className="h-px bg-paper-300" />
-    </div>
-  )
-}
-
 function About() {
   return (
-    <section id="about" className="px-6 py-24 sm:py-32">
-      <div className="mx-auto max-w-3xl">
-        <h2 className="font-sans text-xs uppercase tracking-[0.3em] text-accent-500 mb-10">
-          About
-        </h2>
-        <div className="space-y-6">
-          {site.bio.map((paragraph, i) => (
-            <p
-              key={i}
-              className="font-serif text-lg sm:text-xl leading-relaxed text-ink-600"
-            >
-              {paragraph}
-            </p>
-          ))}
-        </div>
+    <section id="about" className="px-6 py-28 sm:py-36">
+      <div className="mx-auto max-w-2xl">
+        <Reveal>
+          <p className="eyebrow mb-10">About</p>
+          <div className="space-y-6">
+            {site.bio.map((paragraph, i) => (
+              <p
+                key={i}
+                className={`font-serif text-lg sm:text-xl leading-[1.75] text-ink-600 ${
+                  i === 0 ? "dropcap" : ""
+                }`}
+              >
+                {paragraph}
+              </p>
+            ))}
+          </div>
+        </Reveal>
       </div>
     </section>
   )
@@ -108,18 +158,19 @@ function About() {
 
 function Work() {
   return (
-    <section id="work" className="px-6 py-24 sm:py-32 bg-paper-100">
-      <div className="mx-auto max-w-3xl text-center">
-        <h2 className="font-sans text-xs uppercase tracking-[0.3em] text-accent-500 mb-8">
-          Selected Work
-        </h2>
-        <p className="font-serif text-2xl sm:text-3xl italic text-ink-500 leading-relaxed">
-          Coming soon.
-        </p>
-        <p className="mt-6 font-serif text-lg text-ink-400 max-w-md mx-auto">
-          Poems are being gathered and shaped. Please check back — or get in
-          touch below to hear when the first are published.
-        </p>
+    <section id="work" className="px-6 py-28 sm:py-36 bg-paper-100 border-y border-paper-200">
+      <div className="mx-auto max-w-2xl text-center">
+        <Reveal>
+          <p className="eyebrow mb-8">Selected Work</p>
+          <p className="font-display font-medium text-4xl sm:text-5xl italic text-ink-800 leading-tight">
+            Coming soon
+          </p>
+          <Ornament className="my-9" />
+          <p className="font-serif text-lg sm:text-xl leading-relaxed text-ink-500 max-w-md mx-auto">
+            Poems are being gathered and shaped. Please check back — or get in
+            touch below to hear when the first are published.
+          </p>
+        </Reveal>
       </div>
     </section>
   )
@@ -127,20 +178,20 @@ function Work() {
 
 function Contact() {
   return (
-    <section id="contact" className="px-6 py-24 sm:py-32">
-      <div className="mx-auto max-w-3xl">
-        <h2 className="font-sans text-xs uppercase tracking-[0.3em] text-accent-500 mb-10">
-          Contact
-        </h2>
-        <p className="font-serif text-lg sm:text-xl leading-relaxed text-ink-600 max-w-2xl">
-          For readings, correspondence, or word of when the work goes out —
-        </p>
-        <a
-          href={`mailto:${site.email}`}
-          className="inline-block mt-6 font-serif text-2xl sm:text-3xl text-accent-600 hover:text-accent-500 border-b border-accent-400/40 hover:border-accent-500 transition-colors break-all"
-        >
-          {site.email}
-        </a>
+    <section id="contact" className="px-6 py-28 sm:py-36">
+      <div className="mx-auto max-w-2xl text-center">
+        <Reveal>
+          <p className="eyebrow mb-10">Contact</p>
+          <p className="font-serif text-lg sm:text-xl leading-relaxed text-ink-600 max-w-xl mx-auto">
+            For readings, correspondence, or word of when the work goes out —
+          </p>
+          <a
+            href={`mailto:${site.email}`}
+            className="inline-block mt-7 font-display font-medium text-2xl sm:text-3xl text-accent-600 hover:text-accent-500 border-b border-accent-400/40 hover:border-accent-500 transition-colors break-all"
+          >
+            {site.email}
+          </a>
+        </Reveal>
       </div>
     </section>
   )
@@ -149,9 +200,9 @@ function Contact() {
 function Footer() {
   return (
     <footer className="px-6 py-12 border-t border-paper-200">
-      <div className="mx-auto max-w-3xl flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <p className="font-serif text-ink-800">{site.name}</p>
-        <p className="font-sans text-sm text-ink-400 italic">
+      <div className="mx-auto max-w-2xl flex flex-col sm:flex-row items-center justify-between gap-3 text-center">
+        <p className="font-display font-medium text-ink-800">{site.name}</p>
+        <p className="font-sans text-xs uppercase tracking-[0.18em] text-ink-400">
           {site.footerNote}
         </p>
       </div>
@@ -165,7 +216,6 @@ export default function App() {
       <Nav />
       <main>
         <Hero />
-        <Divider />
         <About />
         <Work />
         <Contact />
