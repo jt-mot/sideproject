@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Spell to score</title>
-<meta name="claude:search" content="A football spelling game for young children. The player hears a word, taps letter tiles to spell it, clears the wall of defenders one letter at a time, then picks a corner and scores. Five goals win the cup. Bright daytime stadium in Leeds white, blue and yellow, with a player to dress and a box for a school's own spelling words.">
+<meta name="claude:search" content="A football spelling game for young children. The player hears a word, taps letter tiles to spell it, clears the wall of defenders one letter at a time, then picks a corner and scores. Five goals win the cup. Bright daytime stadium in Leeds white, blue and yellow, with a player in a pink kit to dress and a box for a school's own spelling words.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Andika:wght@400;700&family=Lilita+One&display=swap">
 <style>
@@ -212,12 +212,12 @@ $('boards').innerHTML=[-3,-2,-1,1,2,3].map(i=>`<text x="${300+i*430}" y="139" te
 function drawPlayer(){
  const {hair:h,skin:s}=me,n=(me.name||'').toUpperCase().replace(/[<>&"]/g,'');
  $('player').innerHTML=`<g transform="translate(150 246)"><ellipse cx="4" cy="196" rx="54" ry="10" fill="#143f1c" opacity=".35"/>
- <g class="part leg"><path d="M-25 118h22v48h-20z" fill="${s}"/><path d="M-24 142h21v40h-19z" fill="#fff"/><path d="M-24 146h21v6h-21z" fill="#ffcd00"/><path d="M-29 180q14-8 27 0v14h-27z" fill="#1d428a"/></g>
- <g class="part leg" id="kleg"><path d="M5 118h22l-2 48H5z" fill="${s}"/><path d="M5 142h21l-2 40H5z" fill="#fff"/><path d="M5 146h21v6H5z" fill="#ffcd00"/><path d="M4 180q14-8 27 0v14H4z" fill="#1d428a"/></g>
- <path d="M-33 98H34l3 38H4l-3-14-4 14h-33z" fill="#fff"/><path d="M20 98h14l3 38H25z" fill="#cfdaef"/><path d="M-33 98h5l-3 38h-5zM29 98h5l3 38h-5z" fill="#1d428a"/>
- <g class="part arm armL"><path d="M-46 38q-12 32-10 58h13q0-28 9-50z" fill="${s}"/><path d="M-32 28q-18 4-25 40l19 6 10-28z" fill="#fff"/><path d="M-57 63l19 6-1 6-20-6z" fill="#1d428a"/></g>
- <g class="part arm armR"><path d="M46 38q12 32 10 58H43q0-28-9-50z" fill="${s}"/><path d="M32 28q18 4 25 40l-19 6-10-28z" fill="#dde6f6"/><path d="M57 63l-19 6 1 6 20-6z" fill="#1d428a"/></g>
- <path d="M-36 32q36-16 72 0l-1 70q-35 7-70 0z" fill="#fff"/><path d="M22 27l14 5-1 70-16 3z" fill="#dde6f6"/><path d="M-16 25q16 9 32 0l2 5q-18 9-36 0z" fill="#ffcd00"/>
+ <g class="part leg"><path d="M-25 118h22v48h-20z" fill="${s}"/><path d="M-24 142h21v40h-19z" fill="#ff8cc3"/><path d="M-24 146h21v6h-21z" fill="#ffcd00"/><path d="M-29 180q14-8 27 0v14h-27z" fill="#1d428a"/></g>
+ <g class="part leg" id="kleg"><path d="M5 118h22l-2 48H5z" fill="${s}"/><path d="M5 142h21l-2 40H5z" fill="#ff8cc3"/><path d="M5 146h21v6H5z" fill="#ffcd00"/><path d="M4 180q14-8 27 0v14H4z" fill="#1d428a"/></g>
+ <path d="M-33 98H34l3 38H4l-3-14-4 14h-33z" fill="#ff8cc3"/><path d="M20 98h14l3 38H25z" fill="#ee6cab"/><path d="M-33 98h5l-3 38h-5zM29 98h5l3 38h-5z" fill="#1d428a"/>
+ <g class="part arm armL"><path d="M-46 38q-12 32-10 58h13q0-28 9-50z" fill="${s}"/><path d="M-32 28q-18 4-25 40l19 6 10-28z" fill="#ff8cc3"/><path d="M-57 63l19 6-1 6-20-6z" fill="#1d428a"/></g>
+ <g class="part arm armR"><path d="M46 38q12 32 10 58H43q0-28-9-50z" fill="${s}"/><path d="M32 28q18 4 25 40l-19 6-10-28z" fill="#ee6cab"/><path d="M57 63l-19 6 1 6 20-6z" fill="#1d428a"/></g>
+ <path d="M-36 32q36-16 72 0l-1 70q-35 7-70 0z" fill="#ff8cc3"/><path d="M22 27l14 5-1 70-16 3z" fill="#ee6cab"/><path d="M-16 25q16 9 32 0l2 5q-18 9-36 0z" fill="#ffcd00"/>
  <text y="49" text-anchor="middle" font-family="Lilita One,Arial Black,sans-serif" font-size="13" fill="#1d428a" ${n.length>6?'textLength="60" lengthAdjust="spacingAndGlyphs"':''}>${n}</text>
  <text y="91" text-anchor="middle" font-family="Lilita One,Arial Black,sans-serif" font-size="44" fill="#1d428a">${me.num}</text>
  <path d="M-9 10H9v17q-9 6-18 0z" fill="${s}"/><circle cx="-30" cy="-6" r="6" fill="${s}"/><circle cx="30" cy="-6" r="6" fill="${s}"/>
