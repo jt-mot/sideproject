@@ -10,9 +10,13 @@ interface DocRef {
   set(data: Record<string, unknown>): Promise<void>;
   onSnapshot(next: (s: Snap) => void, error?: (e: unknown) => void): () => void;
 }
+export interface Turn { role: 'user' | 'assistant'; content: string }
 interface Capabilities {
   db: { doc(path: string): DocRef };
   user: { id(): Promise<string | null> };
+  sample(input: string | Turn[], options?: {
+    onText?: (u: { text: string }) => void; signal?: AbortSignal; modelTier?: 'default' | 'complex'; cache?: boolean;
+  }): Promise<{ text: string; truncated: boolean }>;
   downloads: { save(file: { filename: string; data: string }): Promise<unknown> };
 }
 declare global {
@@ -96,7 +100,11 @@ export function edit(change: (draft: Plan) => void) {
   change(draft);
   commit(draft);
 }
+/** Told when a whole new plan is loaded, so answers about the old one can be dropped. */
+let replaced = () => {};
+export const onReplace = (fn: () => void) => { replaced = fn; };
 export function replacePlan(plan: Plan) {
+  replaced();
   undo = [...undo.slice(-49), state.plan];
   lastEdit = 0;
   commit(plan);
@@ -106,8 +114,14 @@ export function undoEdit() {
   if (!prev) return;
   undo = undo.slice(0, -1);
   lastEdit = 0;
-  commit(prev);
+  commit({ ...prev, analysis: state.plan.analysis.text ? state.plan.analysis : prev.analysis });
 }
+/** Keeps an AI answer with the plan. Not an edit, so Undo skips over it. */
+export function saveAnalysis(text: string) {
+  if (state.status === 'loading') return;
+  commit({ ...state.plan, analysis: { date: new Date().toISOString(), text } });
+}
+export const getPlan = () => state.plan;
 
 function received(snap: Snap) {
   if (snap.metadata.fromCache || snap.metadata.hasPendingWrites) return;

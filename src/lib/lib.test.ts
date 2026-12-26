@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { dealCost, payment, runDebts, runMortgage } from './loans';
 import { blankPlan, newHolding, newPension, newPerson, readPlan, samplePlan } from './plan';
+import { brief, focusYear } from './brief';
 import { capitalGains, dividendTax, gainOf, taxFreeSale, vctStatus } from './invest';
 import { affordableSpend, chargeCost, extraNeeded, runRetirement } from './retire';
 import { growPot, monthlyNeeded, monthsToTarget } from './savings';
@@ -232,5 +233,22 @@ describe('plan data', () => {
     expect(Number.isFinite(summarise(odd).left)).toBe(true);
     const huge = { ...samplePlan(), retirement: { ...samplePlan().retirement, planTo: 1e12 } };
     expect(readPlan(huge)!.retirement.planTo).toBe(110);
+  });
+});
+
+describe('AI brief', () => {
+  it('gives worked-out figures, leaves people’s names out, and never contains broken numbers', () => {
+    const p = samplePlan();
+    p.people[0].name = 'Zebedee';
+    const text = brief(p, new Date(2026, 11, 26));
+    expect(text).not.toContain('Zebedee');
+    expect(text).toContain('24.9%');
+    expect(text).toContain('Bitcoin');
+    expect(text).toContain('£4,909');
+    for (const x of [text, brief(blankPlan())]) expect(x).not.toMatch(/NaN|undefined|Infinity|null/);
+  });
+  it('looks to next year from October', () => {
+    expect(focusYear(new Date(2026, 11, 26))).toBe(2027);
+    expect(focusYear(new Date(2027, 2, 1))).toBe(2027);
   });
 });

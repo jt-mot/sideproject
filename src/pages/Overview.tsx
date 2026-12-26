@@ -1,6 +1,7 @@
 import { checks } from '../lib/checks';
 import { gbp, monthAhead, short } from '../lib/format';
 import { runDebts } from '../lib/loans';
+import { AnalyseButton } from '../ui/analyse';
 import { Bars, Chart, Figs, Hero, Panel } from '../ui/parts';
 import type { PageProps } from './types';
 
@@ -26,6 +27,7 @@ export default function Overview({ plan, sum, run }: PageProps) {
     <>
       <Hero title={title}>
         <Bars rows={rows} />
+        {!blank && <AnalyseButton />}
         <Figs items={[
           { label: 'Net worth', value: short(sum.worth), note: 'what you own minus what you owe' },
           { label: 'Emergency money', value: sum.cover === null ? 'Not set' : `${sum.cover.toFixed(1)} months`, note: 'of essentials covered', bad: sum.cover !== null && sum.cover < 1 },

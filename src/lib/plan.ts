@@ -73,6 +73,8 @@ export interface Plan {
   retirement: { spend: number; growth: number; growthAfter: number; charge: number; inflation: number; planTo: number };
   others: Other[];
   history: Snapshot[];
+  /** The last AI analysis, kept so it can be read again. */
+  analysis: { date: string; text: string };
 }
 
 export const newId = () => Math.random().toString(36).slice(2, 10);
@@ -143,6 +145,7 @@ export const samplePlan = (): Plan => ({
   gainsUsed: 0,
   others: [{ id: 'o1', name: 'Car', value: 6500 }],
   history: [],
+  analysis: { date: '', text: '' },
 });
 
 /** Empty lines ready to fill in, used for a fresh start and when upgrading an older saved plan. */

@@ -39,11 +39,11 @@ export function Num({ label, value, onChange, pre, post, hint, min = 0, max = 1e
   );
 }
 
-export function Text({ label, value, onChange, bare }: { label: string; value: string; onChange: (s: string) => void; bare?: boolean }) {
+export function Text({ label, value, onChange, bare, max = 60 }: { label: string; value: string; onChange: (s: string) => void; bare?: boolean; max?: number }) {
   const id = useId();
   const input = (
     <span className="box">
-      <input id={id} value={value} maxLength={60} autoComplete="off" aria-label={bare ? label : undefined} placeholder={bare ? label : undefined}
+      <input id={id} value={value} maxLength={max} autoComplete="off" aria-label={bare ? label : undefined} placeholder={bare ? label : undefined}
         onChange={(e) => onChange(e.target.value)} />
     </span>
   );
