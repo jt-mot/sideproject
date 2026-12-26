@@ -57,22 +57,8 @@ export const LIVING_STANDARDS = {
   two: { Minimum: 22500, Moderate: 45400, Comfortable: 62700 },
 };
 
-export const PROPERTY_TAX = {
-  england: {
-    name: 'Stamp Duty',
-    standard: [[125000, 0], [250000, 0.02], [925000, 0.05], [1500000, 0.1], [Infinity, 0.12]] as Bands,
-    additional: [[125000, 0.05], [250000, 0.07], [925000, 0.1], [1500000, 0.15], [Infinity, 0.17]] as Bands,
-  },
-  scotland: {
-    name: 'Land and Buildings Transaction Tax',
-    standard: [[145000, 0], [250000, 0.02], [325000, 0.05], [750000, 0.1], [Infinity, 0.12]] as Bands,
-    additional: [[145000, 0.08], [250000, 0.1], [325000, 0.13], [750000, 0.18], [Infinity, 0.2]] as Bands,
-  },
-  wales: {
-    name: 'Land Transaction Tax',
-    standard: [[225000, 0], [400000, 0.06], [750000, 0.075], [1500000, 0.1], [Infinity, 0.12]] as Bands,
-    additional: [[180000, 0.05], [250000, 0.085], [400000, 0.1], [750000, 0.125], [1500000, 0.15], [Infinity, 0.17]] as Bands,
-  },
-};
-export const FTB_ENGLAND = { nil: 300000, max: 500000, rate: 0.05 };
-export const FTB_SCOTLAND_NIL = 175000;
+/** Capital Gains Tax. The bands follow UK-wide income tax limits, including for Scottish taxpayers. */
+export const CGT = { exempt: 3000, basic: 0.18, higher: 0.24, basicBand: 37700 };
+export const DIVIDENDS = { exempt: 500, basic: 0.1075, higher: 0.3575, additional: 0.3935 };
+/** Income tax relief on new VCT shares: 30% before 6 April 2026, 20% since. */
+export const VCT = { oldRelief: 0.3, relief: 0.2, changed: '2026-04-06', years: 5 };

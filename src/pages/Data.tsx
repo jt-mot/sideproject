@@ -47,11 +47,11 @@ export default function Data({ status }: { status: Status }) {
             <thead><tr><th>Rule</th><th>Amount</th></tr></thead>
             <tbody>
               {[['Tax-free personal allowance', '£12,570'], ['Higher-rate tax starts (not Scotland)', '£50,270'], ['Full State Pension', '£241.30 a week'],
-                ['ISA allowance', '£20,000'], ['Lifetime ISA allowance', '£4,000'], ['Pension allowance', '£60,000'], ['Bank savings protected', '£120,000']]
+                ['ISA allowance', '£20,000'], ['Lifetime ISA allowance', '£4,000'], ['Pension allowance', '£60,000'], ['Tax-free gains when you sell', '£3,000'], ['Tax-free dividends', '£500'], ['Bank savings protected', '£120,000']]
                 .map(([a, b]) => <tr key={a}><td>{a}</td><td>{b}</td></tr>)}
             </tbody>
           </table>
-          <p className="intro" style={{ marginTop: 14 }}>Not covered: tax on dividends, rent or selling investments, the reduced pension allowance for very high earners, Universal Credit and other means-tested benefits.</p>
+          <p className="intro" style={{ marginTop: 14 }}>Not covered: tax on rental income, pension transfers, the reduced pension allowance for very high earners, Universal Credit and other means-tested benefits.</p>
         </Panel>
       </div></main>
     </>

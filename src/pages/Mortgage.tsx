@@ -26,7 +26,7 @@ export default function Mortgage({ plan }: PageProps) {
   return (
     <>
       <Hero title={!active ? 'Add your mortgage' : m.interestOnly ? `You’ll still owe ${gbp(run.yearly.at(-1)!)} at the end` : `Mortgage-free in ${monthAhead(run.months)}`}>
-        <p>{!active ? 'No mortgage? Leave this off, and put any rent in your budget. Planning to buy? See the Buying page.'
+        <p>{!active ? 'No mortgage? Leave this off, and put any rent in your budget.'
           : `${gbp(run.first + m.overpay)} a month now, and about ${gbp(run.interest)} of interest still to pay.`}</p>
       </Hero>
       <main className="wrap"><div className="cols">

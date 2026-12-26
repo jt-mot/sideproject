@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import { dealCost, payment, runDebts, runMortgage } from './loans';
-import { blankPlan, newPerson, readPlan, samplePlan } from './plan';
-import { affordableSpend, extraNeeded, runRetirement } from './retire';
+import { blankPlan, newHolding, newPension, newPerson, readPlan, samplePlan } from './plan';
+import { capitalGains, dividendTax, gainOf, taxFreeSale, vctStatus } from './invest';
+import { affordableSpend, chargeCost, extraNeeded, runRetirement } from './retire';
 import { growPot, monthlyNeeded, monthsToTarget } from './savings';
 import { summarise } from './summary';
-import { childBenefit, incomeTax, propertyTax, takeHome } from './tax';
+import { childBenefit, incomeTax, takeHome } from './tax';
 
 const worker = (o: object) => ({ ...newPerson('T'), pensionPct: 0, employerPct: 0, ...o });
 
@@ -52,17 +53,6 @@ describe('tax and take-home', () => {
     const c = childBenefit(1, 70000);
     expect(c.charge).toBe(Math.floor(c.full / 2));
     expect(childBenefit(1, 90000).charge).toBe(Math.floor(c.full));
-  });
-  it('property taxes', () => {
-    expect(propertyTax(300000, 'england', 'mover')).toBe(5000);
-    expect(propertyTax(300000, 'england', 'additional')).toBe(20000);
-    expect(propertyTax(400000, 'england', 'first')).toBe(5000);
-    expect(propertyTax(510000, 'england', 'first')).toBe(15500);
-    expect(propertyTax(300000, 'scotland', 'mover')).toBe(4600);
-    expect(propertyTax(300000, 'scotland', 'first')).toBe(4000);
-    expect(propertyTax(300000, 'scotland', 'additional')).toBeCloseTo(28600);
-    expect(propertyTax(300000, 'wales', 'mover')).toBe(4500);
-    expect(propertyTax(300000, 'wales', 'additional')).toBe(9000 + 5950 + 5000);
   });
 });
 
@@ -128,21 +118,21 @@ describe('retirement', () => {
   };
   it('spends ISAs pound for pound', () => {
     const p = flat();
-    p.investments = 100000;
+    p.holdings = [newHolding('', 'isa', { value: 100000 })];
     expect(runRetirement(p).shortAge).toBe(65);
-    p.investments = 620000; // 31 years, 60 to 90 inclusive
+    p.holdings[0].value = 620000; // 31 years, 60 to 90 inclusive
     expect(runRetirement(p).shortAge).toBeNull();
   });
   it('taxes pension withdrawals with a quarter tax free', () => {
     const p = flat();
-    p.people[0].pensionPot = 1000000;
+    p.people[0].pensions = [newPension('', 'work', 600000, 0, 0), newPension('', 'private', 400000, 0, 0)];
     const expected = (20000 - 2514) / 0.85; // solves g - 20% × (0.75g - 12,570) = 20,000
     const y = runRetirement(p).years;
     expect(y[0].pensions - y[1].pensions).toBeCloseTo(expected, 0);
   });
   it('cannot touch a pension before 57', () => {
     const p = flat();
-    Object.assign(p.people[0], { age: 50, retireAge: 50, pensionPot: 1000000 });
+    Object.assign(p.people[0], { age: 50, retireAge: 50, pensions: [newPension('', 'work', 1000000)] });
     const r = runRetirement(p);
     expect(r.shortAge).toBe(50);
     expect(r.gap).toBe(true);
@@ -159,11 +149,76 @@ describe('retirement', () => {
   });
 });
 
+describe('investments', () => {
+  it('capital gains: £3,000 free, then 18% within the basic band and 24% above', () => {
+    expect(capitalGains(2500, 0, 30000).tax).toBe(0);
+    expect(capitalGains(13000, 0, 30000).tax).toBeCloseTo(1800);
+    expect(capitalGains(13000, 0, 80000).tax).toBeCloseTo(2400);
+    expect(capitalGains(13000, 0, 45270).tax).toBeCloseTo(5000 * 0.18 + 5000 * 0.24);
+    expect(capitalGains(13000, 3000, 30000).tax).toBeCloseTo(2340);
+    expect(capitalGains(-500, 0, 30000).tax).toBe(0);
+  });
+  it('how much can be sold before tax', () => {
+    const btc = newHolding('', 'crypto', { value: 10000, paid: 4000 });
+    expect(taxFreeSale(btc, 0)).toBeCloseTo(5000); // £6,000 gain on the lot, so half uses £3,000
+    expect(taxFreeSale({ ...btc, paid: 9000 }, 0)).toBe(10000);
+    expect(taxFreeSale(btc, 3000)).toBe(0);
+  });
+  it('does not guess a gain when the cost is missing', () => {
+    expect(gainOf(newHolding('', 'crypto', { value: 5000 }))).toBe(0);
+  });
+  it('dividend tax', () => {
+    expect(dividendTax(500, 30000)).toBe(0);
+    expect(dividendTax(1500, 30000)).toBeCloseTo(107.5);
+    expect(dividendTax(1500, 60000)).toBeCloseTo(357.5);
+    expect(dividendTax(1500, 150000)).toBeCloseTo(393.5);
+    expect(dividendTax(1500, 5000)).toBe(0); // covered by the personal allowance
+  });
+  it('VCT five-year rule and relief at risk', () => {
+    const vct = newHolding('', 'vct', { value: 12000, paid: 10000, bought: '2024-03-15' });
+    const now = new Date(2026, 11, 26);
+    expect(vctStatus(vct, now)).toMatchObject({ safe: false, atRisk: 3000 });
+    expect(vctStatus({ ...vct, value: 5000 }, now)!.atRisk).toBe(1500);
+    expect(vctStatus({ ...vct, bought: '2026-05-01' }, now)!.atRisk).toBe(2000);
+    expect(vctStatus({ ...vct, bought: '2021-03-15' }, now)!.safe).toBe(true);
+    expect(vctStatus({ ...vct, bought: '' }, now)).toBeNull();
+  });
+  it('private pension: relief added, higher-rate extra claimable, charges cost money', () => {
+    const p = worker({ salary: 70000, pensions: [newPension('SJP', 'private', 10000, 80, 1.67)] });
+    const t = takeHome(p, 'ruk');
+    expect(t.privateIn).toBeCloseTo(1200);
+    expect(t.claimable).toBeCloseTo(240);
+    expect(t.adjusted).toBeCloseTo(68800);
+    expect(t.net).toBeCloseTo(takeHome(worker({ salary: 70000 }), 'ruk').net);
+    const plan = { ...samplePlan(), people: [p] };
+    expect(chargeCost(plan, 0, 0)).toBeGreaterThan(0);
+    expect(chargeCost(plan, 0, 0, 1.67)).toBeCloseTo(0);
+  });
+  it('leaves unticked holdings out of retirement', () => {
+    const p = samplePlan();
+    const before = runRetirement(p).potAtRetirement;
+    p.holdings.find((h) => h.asset === 'crypto')!.value = 1e6;
+    expect(runRetirement(p).potAtRetirement).toBe(before);
+  });
+  it('carries over plans saved in the old layout', () => {
+    const now = samplePlan();
+    const old = { ...now, people: [{ ...now.people[0], pensions: undefined, pensionPot: 51000 }], holdings: undefined, investments: 7000, investMonthly: 60, buying: {} };
+    const p = readPlan(JSON.parse(JSON.stringify(old)))!;
+    const s = summarise(p);
+    expect(p.people[0].pensions[0].pot).toBe(51000);
+    expect(s.owned.pensions).toBe(51000);
+    expect(s.owned.investments).toBe(7000);
+    expect(p.holdings[0].monthly).toBe(60);
+    expect(p.people[0].salary).toBe(48000);
+    expect(readPlan(JSON.parse(JSON.stringify(p)))).toEqual(p);
+  });
+});
+
 describe('plan data', () => {
   it('household totals add up', () => {
     const s = summarise(samplePlan());
     expect(s.needs + s.wants + s.mortgage + s.debtPay + s.saving + s.left).toBeCloseTo(s.income);
-    expect(s.worth).toBeCloseTo(265000 + 62000 + 9500 + 4850 + 6500 - 148000 - 6400);
+    expect(s.worth).toBeCloseTo(265000 + 62000 + 23100 + 4850 + 6500 - 148000 - 6400);
   });
   it('survives a save and a damaged file', () => {
     const p = samplePlan();

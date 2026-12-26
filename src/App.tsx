@@ -4,10 +4,10 @@ import { runRetirement } from './lib/retire';
 import { edit, replacePlan, undoEdit, useStore } from './lib/store';
 import { summarise } from './lib/summary';
 import Budget from './pages/Budget';
-import Buying from './pages/Buying';
 import Data from './pages/Data';
 import Debts from './pages/Debts';
 import Income from './pages/Income';
+import Investments from './pages/Investments';
 import Mortgage from './pages/Mortgage';
 import Overview from './pages/Overview';
 import Retirement from './pages/Retirement';
@@ -16,10 +16,10 @@ import Worth from './pages/Worth';
 
 const TABS = {
   overview: 'Overview', income: 'Income', budget: 'Budget', savings: 'Savings', debts: 'Debts', mortgage: 'Mortgage',
-  buying: 'Buying', retirement: 'Retirement', worth: 'Net worth', data: 'Your data',
+  investments: 'Investments', retirement: 'Retirement', worth: 'Net worth', data: 'Your data',
 };
 type Tab = keyof typeof TABS;
-const PAGES = { overview: Overview, income: Income, budget: Budget, savings: Savings, debts: Debts, mortgage: Mortgage, buying: Buying, retirement: Retirement, worth: Worth };
+const PAGES = { overview: Overview, income: Income, budget: Budget, savings: Savings, debts: Debts, mortgage: Mortgage, investments: Investments, retirement: Retirement, worth: Worth };
 const STATUS = { loading: 'Loading your figures…', device: 'Saved on this device', saving: 'Saving…', synced: 'Saved' };
 const current = (): Tab => {
   const h = location.hash.slice(1);

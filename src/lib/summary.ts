@@ -1,6 +1,6 @@
 import { runMortgage } from './loans';
 import type { Freq, Plan } from './plan';
-import { childBenefit, takeHome } from './tax';
+import { childBenefit, sumPrivate, takeHome } from './tax';
 
 const PER_MONTH: Record<Freq, number> = { week: 52 / 12, month: 1, quarter: 1 / 3, year: 1 / 12 };
 export const monthly = (amount: number, freq: Freq) => amount * PER_MONTH[freq];
@@ -20,7 +20,7 @@ export function summarise(plan: Plan) {
   const debtPay = owing.length ? sum(owing.map((d) => d.payment)) + plan.debtExtra : 0;
   const needs = group('need');
   const wants = group('want');
-  const saving = sum(plan.pots.map((p) => p.monthly)) + plan.investMonthly;
+  const saving = sum(plan.pots.map((p) => p.monthly)) + sum(plan.holdings.map((h) => h.monthly)) + sum(plan.people.map(sumPrivate));
   const left = income - needs - wants - mortgage - debtPay - saving;
 
   const essentials = needs + (mortgageRun && plan.mortgage.balance > 0 ? mortgageRun.first : 0) + sum(owing.map((d) => d.payment));
@@ -28,8 +28,8 @@ export function summarise(plan: Plan) {
 
   const owned = {
     home: plan.mortgage.has ? plan.mortgage.homeValue : 0,
-    pensions: sum(plan.people.map((p) => p.pensionPot)),
-    investments: plan.investments,
+    pensions: sum(plan.people.map((p) => sum(p.pensions.map((x) => x.pot)))),
+    investments: sum(plan.holdings.map((h) => h.value)),
     savings: sum(plan.pots.map((p) => p.saved)),
     other: sum(plan.others.map((o) => o.value)),
   };

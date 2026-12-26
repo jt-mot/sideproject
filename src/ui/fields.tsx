@@ -74,3 +74,13 @@ export const Remove = ({ what, onClick }: { what: string; onClick: () => void })
     <svg viewBox="0 0 16 16" width="14" aria-hidden="true"><path d="M3 3l10 10M13 3L3 13" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" /></svg>
   </button>
 );
+
+export function Day({ label, value, onChange, hint }: { label: string; value: string; onChange: (v: string) => void; hint?: ReactNode }) {
+  const id = useId();
+  return (
+    <div className="field"><label htmlFor={id}>{label}</label>
+      <span className="box"><input id={id} type="date" value={value} onChange={(e) => onChange(e.target.value)} /></span>
+      {hint && <small>{hint}</small>}
+    </div>
+  );
+}

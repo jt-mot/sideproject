@@ -16,12 +16,32 @@ export interface Person {
   pensionMethod: 'sacrifice' | 'netpay' | 'relief';
   loan: keyof typeof STUDENT_LOANS;
   postgrad: boolean;
-  pensionPot: number;
+  pensions: Pension[];
   retireAge: number;
   statePensionWeek: number;
   statePensionAge: number;
   dbPension: number;
   dbAge: number;
+}
+export interface Pension {
+  id: string; name: string; type: 'work' | 'private'; pot: number;
+  /** Paid each month from the bank, before the provider adds basic-rate tax relief. Private pensions only. */
+  monthly: number;
+  charge: number;
+}
+export type Asset = 'isa' | 'fund' | 'crypto' | 'vct' | 'other';
+export interface Holding {
+  id: string; name: string; asset: Asset; value: number;
+  /** What was paid for it in total, used to work out the gain. */
+  paid: number;
+  monthly: number;
+  /** Yearly dividends. */
+  income: number;
+  /** Purchase date (YYYY-MM-DD) or blank. Matters for the VCT five-year rule. */
+  bought: string;
+  reliefClaimed: boolean;
+  /** Whether the retirement plan may count on it. */
+  retire: boolean;
 }
 export interface Expense { id: string; name: string; amount: number; freq: Freq; group: 'need' | 'want' }
 export interface Pot {
@@ -48,12 +68,8 @@ export interface Plan {
     interestOnly: boolean; fixMonths: number; laterRate: number; overpay: number;
   };
   compare: { rateA: number; feeA: number; rateB: number; feeB: number; years: number };
-  buying: {
-    price: number; deposit: number; nation: 'england' | 'scotland' | 'wales';
-    buyer: 'first' | 'mover' | 'additional'; rate: number; years: number; costs: number;
-  };
-  investments: number;
-  investMonthly: number;
+  holdings: Holding[];
+  gainsUsed: number;
   retirement: { spend: number; growth: number; growthAfter: number; charge: number; inflation: number; planTo: number };
   others: Other[];
   history: Snapshot[];
@@ -64,9 +80,17 @@ export const newId = () => Math.random().toString(36).slice(2, 10);
 /** Under current law: 66, rising to 67 by 2028 and to 68 between 2044 and 2046. */
 export const statePensionAgeFor = (age: number) => (age >= 66 ? 66 : age >= 50 ? 67 : 68);
 
+export const newPension = (name: string, type: Pension['type'], pot = 0, monthly = 0, charge = 0.5): Pension =>
+  ({ id: newId(), name, type, pot, monthly, charge });
+export const newHolding = (name: string, asset: Asset, more: Partial<Holding> = {}): Holding => ({
+  id: newId(), name, asset, value: 0, paid: 0, monthly: 0, income: 0, bought: '', reliefClaimed: asset === 'vct',
+  retire: asset !== 'crypto', ...more,
+});
+
 export const newPerson = (name: string): Person => ({
   id: newId(), name, age: 35, work: 'employed', salary: 0, bonus: 0, pensionPct: 5, employerPct: 3,
-  pensionBasis: 'full', pensionMethod: 'sacrifice', loan: 'none', postgrad: false, pensionPot: 0,
+  pensionBasis: 'full', pensionMethod: 'sacrifice', loan: 'none', postgrad: false,
+  pensions: [newPension('Work pension', 'work')],
   retireAge: 67, statePensionWeek: STATE_PENSION_WEEK, statePensionAge: 68, dbPension: 0, dbAge: 65,
 });
 
@@ -81,7 +105,8 @@ export const samplePlan = (): Plan => ({
   ...common,
   sample: true,
   region: 'ruk',
-  people: [{ ...newPerson('You'), age: 38, salary: 48000, pensionPct: 6, employerPct: 5, pensionPot: 62000, loan: 'plan1' }],
+  people: [{ ...newPerson('You'), age: 38, salary: 48000, pensionPct: 6, employerPct: 5, loan: 'plan1',
+    pensions: [newPension('Work pension', 'work', 38000), newPension('SJP pension', 'private', 24000, 80, 1.67)] }],
   children: 0,
   otherIncome: 0,
   expenses: [
@@ -110,24 +135,30 @@ export const samplePlan = (): Plan => ({
     has: true, homeValue: 265000, balance: 148000, rate: 4.6, years: 26, interestOnly: false,
     fixMonths: 20, laterRate: 5.9, overpay: 0,
   },
-  buying: { price: 300000, deposit: 45000, nation: 'england', buyer: 'mover', rate: 5.9, years: 30, costs: 3500 },
-  investments: 9500,
-  investMonthly: 100,
+  holdings: [
+    newHolding('Stocks and shares ISA', 'isa', { value: 9500, paid: 8000, monthly: 100 }),
+    newHolding('Bitcoin', 'crypto', { value: 9000, paid: 3500 }),
+    newHolding('VCT shares', 'vct', { value: 4600, paid: 5000, income: 250, bought: '2024-03-15' }),
+  ],
+  gainsUsed: 0,
   others: [{ id: 'o1', name: 'Car', value: 6500 }],
   history: [],
 });
 
+/** Empty lines ready to fill in, used for a fresh start and when upgrading an older saved plan. */
+const yourPensions = (pot = 0, charge = 0.5) => [newPension('Work pension', 'work', pot, 0, charge), newPension('SJP pension', 'private', 0, 0, 1.67)];
+const yourHoldings = () => [newHolding('Bitcoin', 'crypto'), newHolding('VCT shares', 'vct')];
+
 export const blankPlan = (): Plan => ({
   ...samplePlan(),
   sample: false,
-  people: [newPerson('You')],
+  people: [{ ...newPerson('You'), pensions: yourPensions() }],
   expenses: samplePlan().expenses.map((e) => ({ ...e, amount: 0 })),
   pots: [{ id: 'p1', name: 'Rainy day', kind: 'savings', saved: 0, target: 0, monthly: 0, rate: 4, emergency: true }],
   debts: [],
   debtExtra: 0,
   mortgage: { ...samplePlan().mortgage, has: false, homeValue: 0, balance: 0, years: 25, fixMonths: 0 },
-  investments: 0,
-  investMonthly: 0,
+  holdings: [newHolding('Stocks and shares ISA', 'isa'), ...yourHoldings()],
   others: [],
 });
 
@@ -141,8 +172,8 @@ const ENUMS: Record<string, readonly string[]> = {
   kind: ['savings', 'cashISA', 'lisa'],
   strategy: ['avalanche', 'snowball'],
   region: ['ruk', 'scotland'],
-  nation: ['england', 'scotland', 'wales'],
-  buyer: ['first', 'mover', 'additional'],
+  type: ['work', 'private'],
+  asset: ['isa', 'fund', 'crypto', 'vct', 'other'],
 };
 
 const AGE = [16, 110];
@@ -172,15 +203,32 @@ function conform(shape: unknown, value: unknown, key = ''): unknown {
   }
   if (typeof value !== typeof shape) return key === 'id' ? newId() : shape;
   if (ENUMS[key] && !ENUMS[key].includes(value as string)) return shape;
+  if (key === 'bought' && value !== '' && Number.isNaN(Date.parse(value as string))) return '';
   if (key === 'date' && Number.isNaN(Date.parse(value as string))) return shape;
   return value;
+}
+
+/** Plans saved before pensions and investments were itemised held one total for each. Carry those over. */
+function upgrade(v: Record<string, unknown>): Record<string, unknown> {
+  if (Array.isArray(v.holdings)) return v;
+  const num = (x: unknown, fallback = 0) => (typeof x === 'number' ? x : fallback);
+  const charge = num((v.retirement as Record<string, unknown> | undefined)?.charge, 0.5);
+  const people = (v.people as Record<string, unknown>[]).map((p, i) => ({
+    ...p,
+    pensions: i === 0 ? yourPensions(num(p?.pensionPot), charge) : [newPension('Work pension', 'work', num(p?.pensionPot), 0, charge)],
+  }));
+  const value = num(v.investments);
+  return {
+    ...v, people, gainsUsed: 0,
+    holdings: [newHolding('ISAs and investments', 'isa', { value, monthly: num(v.investMonthly) }), ...yourHoldings()],
+  };
 }
 
 export function readPlan(value: unknown): Plan | null {
   if (typeof value !== 'object' || value === null) return null;
   const v = value as Record<string, unknown>;
   if (!Array.isArray(v.people) || !Array.isArray(v.expenses) || !v.mortgage) return null;
-  const plan = conform(samplePlan(), value) as Plan;
+  const plan = conform(samplePlan(), upgrade(v)) as Plan;
   if (plan.people.length === 0) plan.people = [newPerson('You')];
   plan.people = plan.people.slice(0, 2);
   return plan;

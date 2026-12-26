@@ -58,7 +58,7 @@ function PersonForm({ p, i, region }: { p: Person; i: number; region: 'ruk' | 's
             {p.work !== 'none' && <>
               <Num label={p.work === 'self' ? 'Yearly profit' : 'Yearly salary'} pre="£" value={p.salary} onChange={(v) => set('salary', v)} hint="Before tax" />
               <Num label="Yearly bonus or extra" pre="£" value={p.bonus} onChange={(v) => set('bonus', v)} />
-              <Num label="You pay into pension" post="%" value={p.pensionPct} max={100} onChange={(v) => set('pensionPct', v)} />
+              <Num label="You pay into work pension" post="%" value={p.pensionPct} max={100} onChange={(v) => set('pensionPct', v)} />
               {p.work === 'employed' && <>
                 <Num label="Employer pays in" post="%" value={p.employerPct} max={100} onChange={(v) => set('employerPct', v)} />
                 <Pick label="Pension is worked out on" value={p.pensionBasis} options={{ full: 'Full salary', qualifying: 'Pay from £6,240 to £50,270' }} onChange={(v) => set('pensionBasis', v)}
@@ -78,12 +78,12 @@ function PersonForm({ p, i, region }: { p: Person; i: number; region: 'ruk' | 's
             <tbody>
               {rows.map(([k, v]) => <tr key={k}><td>{k}</td><td>{gbp(v)}</td><td>{gbp(v / 12)}</td></tr>)}
               <tr className="total"><td>What you take home</td><td>{gbp(t.net)}</td><td>{gbp(t.net / 12)}</td></tr>
-              <tr><td>Goes into your pension in total</td><td>{gbp(t.pensionIn)}</td><td>{gbp(t.pensionIn / 12)}</td></tr>
+              <tr><td>Goes into your work pension in total</td><td>{gbp(t.pensionIn)}</td><td>{gbp(t.pensionIn / 12)}</td></tr>
             </tbody>
           </table></div>
           <Note>From your next £100 of pay you’d keep about {gbp(next.net - t.net)} in your pocket, and {gbp(next.pensionIn - t.pensionIn)} would go into your pension.</Note>
           {t.claimable > 1 && <Note>You may be able to claim {gbp(t.claimable)} a year back from HMRC on your pension payments. It isn’t in the figures above.</Note>}
-          {t.pensionIn > PENSION_ALLOWANCE && <Note bad>More than {gbp(PENSION_ALLOWANCE)} a year into pensions can trigger a tax charge. ISAs ({gbp(ISA_LIMIT)} a year) are the usual next step.</Note>}
+          {t.pensionIn + t.privateIn > PENSION_ALLOWANCE && <Note bad>More than {gbp(PENSION_ALLOWANCE)} a year into pensions can trigger a tax charge. ISAs ({gbp(ISA_LIMIT)} a year) are the usual next step.</Note>}
           {p.pensionMethod === 'sacrifice' && p.work === 'employed' && t.pensionOut > 2000 && (
             <p className="intro">From April 2029, only the first £2,000 a year of salary sacrifice escapes National Insurance, so your take-home may drop a little then.</p>
           )}

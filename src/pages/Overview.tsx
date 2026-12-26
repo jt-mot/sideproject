@@ -46,12 +46,12 @@ export default function Overview({ plan, sum, run }: PageProps) {
             ))}
           </ul>
         </Panel>
-        <Panel title="Your pensions and investments over your life" intro="In today’s money, so you can compare it with what things cost now.">
+        <Panel title="Your pensions and investments over your life" intro="In today’s money, so you can compare it with what things cost now. Only investments you’ve ticked for retirement are included.">
           <Chart label="Pensions and investments by age" data={run.years.map((y) => ({ age: y.age, pensions: y.pensions, isas: y.isas }))} x="age" xName="Age" tableEvery={5}
             mark={you.retireAge > you.age ? { x: you.retireAge, text: 'Retire' } : undefined}
             series={[
               { key: 'pensions', name: 'Pensions', color: 'var(--c1)', kind: 'area', stack: true },
-              { key: 'isas', name: 'ISAs and investments', color: 'var(--c2)', kind: 'area', stack: true },
+              { key: 'isas', name: 'Investments', color: 'var(--c2)', kind: 'area', stack: true },
             ]} />
         </Panel>
       </div></main>

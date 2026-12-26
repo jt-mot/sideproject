@@ -1,6 +1,6 @@
 import type { Plan } from './plan';
 import { MIN_PENSION_AGE, PERSONAL_ALLOWANCE, TAX_FREE_LUMP_CAP } from './rates';
-import { incomeTax, takeHome } from './tax';
+import { incomeTax, sumPrivate, takeHome } from './tax';
 
 export interface RetireYear {
   age: number;
@@ -30,14 +30,22 @@ export interface RetireOptions { spend?: number; growthShift?: number; extraMont
  */
 export function runRetirement(plan: Plan, opts: RetireOptions = {}): RetireRun {
   const { retirement: r, region } = plan;
-  const real = (g: number) => (1 + (g + (opts.growthShift ?? 0) - r.charge) / 100) / (1 + r.inflation / 100);
+  const real = (g: number, charge: number) => (1 + (g + (opts.growthShift ?? 0) - charge) / 100) / (1 + r.inflation / 100);
   const spend = opts.spend ?? r.spend;
   const you = plan.people[0];
   const ppl = plan.people.map((p) => {
     const t = takeHome(p, region);
-    return { p, pot: p.pensionPot, paidIn: t.pensionIn, net: t.net, lump: TAX_FREE_LUMP_CAP };
+    // Payslip contributions go to the first work pension, each private pension gets its own payments.
+    const work = p.pensions.findIndex((x) => x.type === 'work');
+    const pots = p.pensions.map((x, i) => ({
+      bal: x.pot, charge: x.charge, paidIn: i === work ? t.pensionIn : x.type === 'private' ? (x.monthly * 12) / 0.8 : 0,
+    }));
+    if (work < 0) pots.push({ bal: 0, charge: r.charge, paidIn: t.pensionIn });
+    return { p, pots, pot: pots.reduce((s, x) => s + x.bal, 0), net: t.net - sumPrivate(p) * 12, lump: TAX_FREE_LUMP_CAP };
   });
-  let isas = plan.investments;
+  const counted = plan.holdings.filter((h) => h.retire);
+  let isas = counted.reduce((s, h) => s + h.value, 0);
+  const isaMonthly = counted.reduce((s, h) => s + h.monthly, 0);
   const years: RetireYear[] = [];
   let potAtRetirement = 0;
   let shortAge: number | null = null;
@@ -69,6 +77,8 @@ export function runRetirement(plan: Plan, opts: RetireOptions = {}): RetireRun {
         ppl[i].lump -= free;
         freeUsed[i] += free;
         taken[i] += amount;
+        const keep = ppl[i].pot > 0 ? Math.max(0, 1 - amount / ppl[i].pot) : 0;
+        ppl[i].pots.forEach((x) => { x.bal *= keep; });
         ppl[i].pot -= amount;
       };
       const netOf = (i: number, amount: number) => {
@@ -109,12 +119,13 @@ export function runRetirement(plan: Plan, opts: RetireOptions = {}): RetireRun {
     }
     years.push(row);
 
-    const g = real(retired ? r.growthAfter : r.growth);
+    const growth = retired ? r.growthAfter : r.growth;
     ppl.forEach((x) => {
       const paying = x.p.age + t < x.p.retireAge;
-      x.pot = x.pot * g + (paying ? x.paidIn : 0);
+      x.pots.forEach((y) => { y.bal = y.bal * real(growth, y.charge) + (paying ? y.paidIn : 0); });
+      x.pot = x.pots.reduce((s, y) => s + y.bal, 0);
     });
-    isas = isas * g + (retired ? 0 : (plan.investMonthly + (opts.extraMonthly ?? 0)) * 12);
+    isas = isas * real(growth, r.charge) + (retired ? 0 : (isaMonthly + (opts.extraMonthly ?? 0)) * 12);
   }
   return { years, potAtRetirement, shortAge, gap };
 }
@@ -140,4 +151,19 @@ export function extraNeeded(plan: Plan): number | null {
   if (works(0)) return 0;
   if (plan.people[0].age >= plan.people[0].retireAge || !works(20000)) return null;
   return search((x) => !works(x), 20000);
+}
+
+/** What a pension's yearly charge costs by retirement, in today's money, against a cheaper one. */
+export function chargeCost(plan: Plan, person: number, pension: number, cheaper = 0.5): number {
+  const p = plan.people[person];
+  const x = p.pensions[pension];
+  const years = Math.max(0, p.retireAge - p.age);
+  const paidIn = x.type === 'private' ? (x.monthly * 12) / 0.8 : 0;
+  const end = (charge: number) => {
+    const g = (1 + (plan.retirement.growth - charge) / 100) / (1 + plan.retirement.inflation / 100);
+    let bal = x.pot;
+    for (let i = 0; i < years; i++) bal = bal * g + paidIn;
+    return bal;
+  };
+  return Math.max(0, end(cheaper) - end(x.charge));
 }

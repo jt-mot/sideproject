@@ -12,7 +12,7 @@ const KINDS: Record<PotKind, string> = { savings: 'Savings account', cashISA: 'C
 
 export default function Savings({ plan, sum }: PageProps) {
   const adults = plan.people.length;
-  const isaYear = (plan.pots.filter((p) => p.kind !== 'savings').reduce((s, p) => s + p.monthly, 0) + plan.investMonthly) * 12;
+  const isaYear = (plan.pots.filter((p) => p.kind !== 'savings').reduce((s, p) => s + p.monthly, 0) + plan.holdings.filter((h) => h.asset === 'isa').reduce((s, h) => s + h.monthly, 0)) * 12;
   const interest = plan.pots.filter((p) => p.kind === 'savings').reduce((s, p) => s + (p.saved * p.rate) / 100, 0);
   const taxFree = sum.pay.reduce((s, t) => s + (t.adjusted > 125140 ? 0 : t.adjusted > 50270 ? 500 : 1000), 0);
   const grown = plan.pots.map((p) => growPot(p, 120));
@@ -50,7 +50,7 @@ export default function Savings({ plan, sum }: PageProps) {
           </Panel>
           <Panel title="ISA allowance" intro={`ISAs keep your interest and growth free of tax. Each adult can pay in ${gbp(ISA_LIMIT)} a tax year, across all their ISAs.`}>
             <Meter value={isaYear} max={ISA_LIMIT * adults} label="ISA allowance used" />
-            <p>You’re on course to use {gbp(isaYear)} of {gbp(ISA_LIMIT * adults)} a year, counting the ISAs here and your monthly investing on the retirement page.</p>
+            <p>You’re on course to use {gbp(isaYear)} of {gbp(ISA_LIMIT * adults)} a year, counting the ISAs here and on the investments page.</p>
             {isaYear > ISA_LIMIT * adults && <Note bad>That’s over the limit, so some of it would have to go elsewhere.</Note>}
             {interest > taxFree && <Note bad>Your ordinary savings earn about {gbp(interest)} a year, and roughly {gbp(taxFree)} of that is tax free. A cash ISA would shelter the rest.</Note>}
           </Panel>

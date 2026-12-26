@@ -26,7 +26,7 @@ export default function Worth({ plan, sum }: PageProps) {
           <Panel title="What you own" intro="Filled in from your other pages.">
             <Bars rows={[
               { label: 'Home', value: sum.owned.home }, { label: 'Pensions', value: sum.owned.pensions },
-              { label: 'ISAs and investments', value: sum.owned.investments }, { label: 'Savings', value: sum.owned.savings },
+              { label: 'Investments', value: sum.owned.investments }, { label: 'Savings', value: sum.owned.savings },
               { label: 'Other things', value: sum.owned.other },
             ]} />
           </Panel>
@@ -38,7 +38,7 @@ export default function Worth({ plan, sum }: PageProps) {
           </Panel>
         </div>
         <div>
-          <Panel title="Other things you own" intro="Cars, premium bonds, current account balances, valuables.">
+          <Panel title="Other things you own" intro="Cars, Premium Bonds, current account balances, valuables. Bitcoin and VCTs go on the investments page.">
             {plan.others.map((o, i) => (
               <div className="line two" key={o.id}>
                 <Text bare label="What it is" value={o.name} onChange={(v) => edit((d) => { d.others[i].name = v; })} />
