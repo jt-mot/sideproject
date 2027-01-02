@@ -1,0 +1,378 @@
+{
+const $ = id => document.getElementById(id);
+const W = 800, H = 1000, calm = matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+// ---------- paints. Change or add colours here ----------
+const PAINTS = [
+  '#ff3b5c', '#ff7fb5', '#ffc2dc', '#ff8a2b', '#ffd630', '#8fdc5a', '#1faf7a', '#7fe0e0',
+  '#3f9dff', '#2f56c8', '#a875f0', '#6d2f9e', '#ffdcc0', '#e5ab7c', '#a9693f', '#5e3422',
+  '#ffffff', '#b9bccb', '#38303f',
+  'glit:#ff5fa8', 'glit:#f7b52c', 'glit:#4fb4f5', 'glit:#a06bf0', 'rainbow',
+];
+const NAMES = ['Red', 'Pink', 'Pale pink', 'Orange', 'Yellow', 'Light green', 'Green', 'Aqua', 'Sky blue', 'Dark blue', 'Lilac', 'Purple', 'Peach', 'Tan', 'Brown', 'Dark brown', 'White', 'Grey', 'Black', 'Pink glitter', 'Gold glitter', 'Blue glitter', 'Purple glitter', 'Rainbow'];
+const SIZES = [22, 46, 84];   // brush widths
+const NEEDED = 0.7;           // how much must be coloured before a friend can wake (0.7 = 70%)
+
+// ---------- saved game (kept on this device) ----------
+// state.f[friend] = {ops: every brush stroke, awake: true/false}
+const KEY = 'unicorn-castle-1';
+let state = { f: {}, mute: false, partied: false };
+function load(d) {
+  try { d = d && d.f ? d : JSON.parse(localStorage.getItem(KEY)); } catch { d = null; }
+  if (d && d.f) state = d;
+}
+function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
+const mine = f => state.f[f.id] ??= { ops: [], awake: false };
+const awakeCount = () => FRIENDS.filter(f => state.f[f.id]?.awake).length;
+
+// ---------- get the drawings ready ----------
+function prepare(f) {
+  if (f.ready) return f;
+  const probe = document.createElement('canvas').getContext('2d');
+  f.p = f.parts.map(([name, d, o]) => {
+    const subs = d.split(/(?=M)/).filter(s => s.trim()).map(s => new Path2D(s));
+    const not = subs.map(s => { const q = new Path2D(); q.rect(-50, -50, W + 100, H + 100); q.addPath(s); return q; });
+    return { name, g: o.g || name, path: new Path2D(d), subs, not, o, lines: o.l && new Path2D(o.l) };
+  });
+  // a grid of dots that tells us which part is where, and how much is coloured
+  f.dots = [];
+  for (let y = 8; y < H; y += 16) for (let x = 8; x < W; x += 16) { const r = partAt(probe, f, x, y); if (r >= 0) f.dots.push([x, y, r]); }
+  f.ready = true;
+  return f;
+}
+function partAt(c, f, x, y) {
+  for (let i = f.p.length - 1; i >= 0; i--) if (c.isPointInPath(f.p[i].path, x, y)) return i;
+  return -1;
+}
+// paint can only land on the visible bit of one part: this is what keeps it inside the lines
+function stencil(c, f, i) {
+  c.clip(f.p[i].path);
+  for (let j = i + 1; j < f.p.length; j++) for (const q of f.p[j].not) c.clip(q, 'evenodd');
+}
+const rnd = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
+function speck(c, x, y, k) {
+  const r = 2 + rnd(x, k) * 5;
+  c.fillStyle = rnd(y, k) > 0.35 ? '#ffffffdd' : '#fff3a8ee';
+  c.beginPath(); c.moveTo(x, y - r * 1.6); c.lineTo(x + r * 0.5, y - r * 0.5); c.lineTo(x + r * 1.6, y); c.lineTo(x + r * 0.5, y + r * 0.5);
+  c.lineTo(x, y + r * 1.6); c.lineTo(x - r * 0.5, y + r * 0.5); c.lineTo(x - r * 1.6, y); c.lineTo(x - r * 0.5, y - r * 0.5); c.fill();
+}
+const RAIN = ['#ff4f6d', '#ff9a3c', '#ffe03c', '#58cf7c', '#3fb2f5', '#a06bf0'];
+function rainFill(c) {
+  const g = c.createLinearGradient(0, 0, 640, 800);
+  for (let i = 0; i <= 18; i++) g.addColorStop(i / 18, RAIN[i % 6]);
+  return g;
+}
+// op = {k:'fill'|'brush'|'rub', r:part, c:paint, s:size, p:[x,y,x,y...]}
+function drawStroke(c, op, from = 0) {
+  const p = op.p, glit = op.c?.startsWith('glit:'), rain = op.k === 'brush' && op.c === 'rainbow';
+  c.lineWidth = op.s; c.lineCap = c.lineJoin = 'round';
+  c.strokeStyle = op.k === 'rub' ? '#fff' : glit ? op.c.slice(5) : op.c;
+  const start = Math.max(0, from - 2);
+  for (let i = start; i < p.length; i += 2) {
+    const a = Math.max(0, i - 2);
+    if (i === start && from > 0) continue;
+    if (rain) c.strokeStyle = `hsl(${(i * 3) % 360} 92% 66%)`;
+    c.beginPath(); c.moveTo(p[a], p[a + 1]); c.lineTo(p[i], p[i + 1] + 0.01); c.stroke();
+    if (glit && op.k === 'brush') for (let k = 0; k < 2; k++)
+      speck(c, p[i] + (rnd(p[i] + k, p[i + 1]) - 0.5) * op.s * 0.85, p[i + 1] + (rnd(p[i + 1], p[i] + k) - 0.5) * op.s * 0.85, k);
+  }
+}
+function drawOp(c, f, op) {
+  const list = op.k === 'fill' ? f.p.map((q, i) => i).filter(i => f.p[i].g === f.p[op.r].g) : [op.r];
+  for (const i of list) {
+    c.save(); stencil(c, f, i);
+    if (op.k === 'fill') {
+      const glit = op.c.startsWith('glit:');
+      c.fillStyle = op.c === 'rainbow' ? rainFill(c) : glit ? op.c.slice(5) : op.c;
+      c.fillRect(0, 0, W, H);
+      if (glit) for (const [x, y, r] of f.dots) if (r === i && rnd(x, y) > 0.72) speck(c, x + rnd(y, x) * 16 - 8, y + rnd(x + 3, y) * 16 - 8, 1);
+    } else drawStroke(c, op);
+    c.restore();
+  }
+}
+function drawPaint(c, f, ops) {
+  c.fillStyle = '#fff';
+  for (const q of f.p) c.fill(q.path);
+  for (const op of ops) drawOp(c, f, op);
+}
+function drawLines(c, f, awake, w = 9) {
+  for (const q of f.p) {
+    for (const s of q.subs) {
+      c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(s);
+      c.globalCompositeOperation = 'source-over';
+      c.strokeStyle = INK; c.lineWidth = w; c.lineJoin = c.lineCap = 'round'; c.stroke(s);
+    }
+    if (q.lines) { c.lineWidth = w * 0.65; c.stroke(q.lines); }
+    if (q.o.face) q.o.face(c, awake);
+  }
+}
+function portrait(f, w, awake, out = document.createElement('canvas')) {
+  prepare(f); out.width = w; out.height = w * 1.25;
+  const k = w / W, lay = document.createElement('canvas'); lay.width = w; lay.height = w * 1.25;
+  const c = out.getContext('2d'), d = lay.getContext('2d');
+  c.scale(k, k); d.scale(k, k);
+  drawPaint(c, f, mine(f).ops); drawLines(d, f, awake, w < 400 ? 13 : 9);
+  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0);
+  return out;
+}
+
+// ---------- sounds, made from scratch ----------
+let ac;
+function note(hz, when = 0, len = 0.35, type = 'sine', vol = 0.16) {
+  if (state.mute) return;
+  try {
+    ac ??= new (window.AudioContext || window.webkitAudioContext)();
+    if (ac.state === 'suspended') ac.resume();
+    const o = ac.createOscillator(), g = ac.createGain(), t = ac.currentTime + when;
+    o.type = type; o.frequency.value = hz;
+    g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + len);
+    o.connect(g).connect(ac.destination); o.start(t); o.stop(t + len + 0.05);
+  } catch {}
+}
+const SCALE = [523, 587, 659, 784, 880, 1047, 1175, 1319];
+const sfx = {
+  pick: i => note(SCALE[i % 8], 0, 0.22),
+  plop: () => { note(330, 0, 0.14); note(660, 0.06, 0.2); },
+  part: () => [0, 2, 4].forEach((n, i) => note(SCALE[n + 3], i * 0.07, 0.3)),
+  ready: () => [0, 3, 5].forEach((n, i) => note(SCALE[n], i * 0.1, 0.4)),
+  tada: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((h, i) => note(h, i * 0.13, 0.5, 'triangle', 0.2)),
+};
+function speak(t) {
+  if (state.mute) return;
+  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.pitch = 1.3; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+}
+
+// ---------- sparkles ----------
+const fx = $('fx'), fc = fx.getContext('2d'); let bits = [], running = false;
+function burst(x, y, n, power = 7, cols = RAIN) {
+  if (calm) return;
+  for (let i = 0; i < n; i++) { const a = Math.random() * 6.3, v = power * (0.3 + Math.random()); bits.push({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - power * 0.3, r: 4 + Math.random() * 8, life: 1, c: cols[i % cols.length], t: Math.random() * 6 }); }
+  if (!running) { running = true; last = performance.now(); requestAnimationFrame(tick); }
+}
+let last = 0;
+function tick(now) {
+  const s = Math.min(3, (now - last) / 16.7); last = now;
+  if (fx.width !== innerWidth || fx.height !== innerHeight) { fx.width = innerWidth; fx.height = innerHeight; }
+  fc.clearRect(0, 0, fx.width, fx.height);
+  bits = bits.filter(b => b.life > 0);
+  for (const b of bits) {
+    b.x += b.vx * s; b.y += b.vy * s; b.vy += 0.13 * s; b.vx *= 0.985; b.life -= 0.013 * s; b.t += 0.1 * s;
+    fc.save(); fc.translate(b.x, b.y); fc.rotate(b.t); fc.scale(b.r / 10, b.r / 10); fc.globalAlpha = Math.max(0, Math.min(1, b.life * 2)); fc.fillStyle = b.c; fc.fill(SPARK); fc.restore();
+  }
+  if (bits.length) requestAnimationFrame(tick); else { running = false; fc.clearRect(0, 0, fx.width, fx.height); }
+}
+const SPARK = new Path2D(star(0, 0, 10, 0.45));
+
+// ---------- icons ----------
+const icon = d => `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${d}</svg>`;
+const I = {
+  castle: icon('<path d="M4 21V8h3v2h3V8h4v2h3V8h3v13z"/><path d="M10 21v-4a2 2 0 0 1 4 0v4M12 8V3l4 1.5L12 6"/>'),
+  undo: icon('<path d="M8 5 3.5 9.500 8 14M4 9.500h10a5.500 5.500 0 0 1 0 11h-3"/>'),
+  bin: icon('<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/>'),
+  on: icon('<path d="M4 9.500v5h4l5 4.500V5L8 9.500zM16.500 9a4 4 0 0 1 0 6M19 6a8 8 0 0 1 0 12"/>'),
+  off: icon('<path d="M4 9.500v5h4l5 4.500V5L8 9.500zM17 9.500l5 5M22 9.500l-5 5"/>'),
+  again: icon('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/>'),
+  fill: icon('<path d="m4 12 8-8 8 8-7 7a2 2 0 0 1-3 0zM4.500 12h15M12 4 9.500 1.500"/><path d="M21 16c1 1.800 1.500 2.700 1.500 3.500a1.500 1.500 0 0 1-3 0c0-.8.5-1.700 1.500-3.500z" fill="currentColor"/>'),
+  rub: icon('<path d="m3.500 15 10-10.500 7 6.500L12 20H8zM8.500 9.800l7 6.700M12 20h9"/>'),
+};
+$('back').innerHTML = I.castle; $('undo').innerHTML = I.undo; $('wipe').innerHTML = I.bin; $('again').innerHTML = I.again;
+
+// ---------- the castle ----------
+// [x, y] of each friend's window, in the same order as FRIENDS
+const WINDOWS = [[317, 470], [503, 470], [70, 545], [750, 545], [317, 735], [503, 735], [70, 815], [750, 815]];
+// castle pieces get their colour back one by one: mag(grey, colour, how many friends awake)
+const mag = (grey, col, n) => `class="mag${awakeCount() >= n ? ' on' : ''}" style="--g:${grey};--c:${col}"`;
+function roof(x, w, base, tip, col, n) {
+  const m = x + w / 2, scal = Array.from({ length: 6 }, (_, i) => `q${w / 12} 30 ${w / 6} 0`).join('');
+  return `<path d="M${m} ${tip - 75}V${tip + 10}" stroke="#6b4a6e" stroke-width="7"/><path ${mag('#cdbfd0', '#ffc93c', n)} d="M${m + 3} ${tip - 72}q32 -14 50 6t46 2l-16 26l16 22q-28 14 -46 -2t-50 -6z"/>
+  <path ${mag('#a99ab2', col, n)} d="M${m} ${tip}Q${m + w * .18} ${base - 130} ${x + w} ${base}${scal.replace(/q([\d.]+) 30 ([\d.]+)/g, 'q-$1 30 -$2')}Q${m - w * .18} ${base - 130} ${m} ${tip}z"/>
+  <path fill="#43204a" opacity=".16" d="M${m} ${tip}Q${m + w * .18} ${base - 130} ${x + w} ${base}q${-w / 12} 30 ${-w / 6} 0q${-w / 12} 30 ${-w / 6} 0Q${m + w * .1} ${base - 120} ${m} ${tip}z"/>`;
+}
+function wall(x, y, w, h, col, n) {
+  let s = `<rect ${mag('#dcd3dd', col, n)} x="${x}" y="${y}" width="${w}" height="${h}"/><rect x="${x + w * .8}" y="${y}" width="${w * .2}" height="${h}" fill="#43204a" opacity=".1"/><rect x="${x}" y="${y}" width="${w * .05}" height="${h}" fill="#fff" opacity=".45"/>`;
+  for (let i = 0; i < h / 75; i++) s += `<path d="M${x + 14 + (i * 97) % (w - 75)} ${y + 40 + i * 74}h34m10 0h16" stroke="#43204a" stroke-width="5" stroke-linecap="round" opacity=".13"/>`;
+  return s;
+}
+const battle = (x, w, y, n, col, k) => Array.from({ length: n }, (_, i) => `<rect ${mag('#dcd3dd', col, k)} x="${x + i * w / (n - .45)}" y="${y - 30}" width="${w / (n - .45) * .55}" height="36" rx="5"/>`).join('');
+const tree = (x, y, s, c = '#2fa77f') => `<g transform="translate(${x} ${y}) scale(${s})"><rect x="-10" y="-50" width="20" height="60" fill="#8a4f5f"/><path d="${bumpy(0, -120, 70, 80, 9, 1.25)}" fill="${c}"/><path d="M20 -200C95 -180 95 -60 10 -45C55 -80 60 -150 20 -200z" fill="#43204a" opacity=".13"/></g>`;
+const cloud = (x, y, s, o) => `<path transform="translate(${x} ${y}) scale(${s})" opacity="${o}" fill="#fff" d="M-130 30C-165 30 -165 -18 -120 -20C-115 -62 -55 -72 -35 -40C-10 -85 60 -72 62 -22C105 -38 140 30 92 30z"/>`;
+
+function drawScene() {
+  const n = awakeCount(), all = n === FRIENDS.length, first = FRIENDS.findIndex(f => !mine(f).awake);
+  let s = `<circle cx="800" cy="330" r="120" fill="#fff1c4"/><circle cx="800" cy="330" r="190" fill="#fff1c4" opacity=".3"/>`;
+  s += `<g fill="none" stroke-width="26" style="opacity:${all ? .9 : .12};transition:opacity 2s">${RAIN.map((c, i) => `<path stroke="${c}" d="M${-420 + i * 26} 1150A${920 - i * 26} ${900 - i * 26} 0 0 1 ${1420 - i * 26} 1150"/>`).join('')}</g>`;
+  s += cloud(40, 330, 1, .75) + cloud(940, 190, .8, .7) + cloud(-420, 420, 1.3, .7) + cloud(1400, 480, 1.2, .7) + cloud(-250, 120, .8, .5) + cloud(1250, 120, .9, .5);
+  s += `<path fill="#f58aa6" d="M-1500 1300V900Q-1100 700 -700 870T0 850T600 860T1250 820T1900 880T2500 850V1300z"/>
+  <path fill="#57b9a4" d="M-1500 1300V1010Q-1000 860 -500 990T300 990T900 980T1500 940T2500 1000V1300z"/>`;
+  s += [-620, -480, -330, -190, 1180, 1330, 1470, 1650].map((x, i) => tree(x, 1040 + (i % 3) * 18, .8 + (i % 3) * .2, i % 2 ? '#3fae93' : '#2b9a83')).join('');
+  // centre keep, then the two towers
+  s += wall(390, 250, 220, 190, '#ffd9e6', 1) + roof(365, 270, 262, 75, '#ff5c9a', 1);
+  s += `<g class="mag${n >= 1 ? ' on' : ''}" style="--g:#8f8199;--c:#ffe38a"><path d="M468 400V335a32 32 0 0 1 64 0V400z"/></g>`;
+  s += battle(290, 420, 440, 7, '#fff0e2', 2) + wall(290, 436, 420, 700, '#fff0e2', 2);
+  s += wall(50, 520, 220, 620, '#ffd0c2', 3) + roof(25, 270, 526, 290, '#35b8b0', 4);
+  s += wall(730, 520, 220, 620, '#ffd0c2', 5) + roof(705, 270, 526, 290, '#ff8f45', 6);
+  // gate
+  s += `<path fill="#6b4a6e" d="M415 1140V1062a85 85 0 0 1 170 0V1140z"/><path ${mag('#a3949c', '#c9743f', 7)} d="M428 1140V1066a72 72 0 0 1 144 0V1140z"/><path d="M500 996V1140M464 1008V1140M536 1008V1140" stroke="#43204a" stroke-width="5" opacity=".4"/><circle cx="484" cy="1085" r="7" fill="#ffc93c"/><circle cx="516" cy="1085" r="7" fill="#ffc93c"/>`;
+  // bunting for the party
+  if (all) s += Array.from({ length: 11 }, (_, i) => `<path fill="${RAIN[i % 6]}" d="M${296 + i * 38} ${452 - Math.abs(Math.sin(i * .9)) * 4}h32l-16 34z" stroke="#43204a" stroke-width="3"/>`).join('');
+  // windows
+  FRIENDS.forEach((f, i) => {
+    const [x, y] = WINDOWS[i], a = mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
+    s += `<g class="win" role="button" tabindex="0" data-i="${i}" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
+    <path class="frame" d="${arch}" fill="${a ? '#ffe28c' : '#7b5d86'}" stroke="${a ? '#fff' : '#b8a8bd'}" stroke-width="13"/>
+    <g clip-path="url(#c${i})"><image class="${a ? 'bob' : ''}" style="animation-delay:-${i * .37}s" href="${f.thumb}" x="${x + 9}" y="${y + 20}" width="162" height="203"/></g>
+    <rect class="sill" x="${x - 10}" y="${y + 219}" width="200" height="20" rx="8" fill="${a ? '#fff' : '#b8a8bd'}"/>${a ? '' : `<text class="zz" x="${x + 128}" y="${y + 52}" style="animation-delay:-${i * .7}s">z</text>`}</g>`;
+  });
+  // front lawn
+  s += `<path fill="#2f9f86" d="M-1500 1300V1130Q-700 1080 0 1122T1000 1120T2500 1120V1300z"/><path fill="#ffe0b8" d="M428 1133h144q20 50 90 110h-324q70 -60 90 -110z"/>`;
+  s += tree(-40, 1180, 1) + tree(1050, 1185, 1.05) + tree(-260, 1200, 1.3, '#26957a') + tree(1310, 1205, 1.3, '#26957a');
+  for (let i = 0; i < 46; i++) { const x = -900 + i * 62, y = 1160 + (i * 37) % 62; if (x > 330 && x < 670) continue; s += `<path d="${flower(x, y, 13)}" class="mag${n > i % 8 ? ' on' : ''}" style="--g:#a9d6c8;--c:${['#ff7fb5', '#ffd630', '#fff'][i % 3]}"/><circle cx="${x}" cy="${y}" r="4" fill="#fff6c9"/>`; }
+  if (n === 0) { const [x, y] = WINDOWS[first]; s += `<g class="tap" pointer-events="none"><g transform="translate(${x + 92} ${y + 165}) rotate(-12)" fill="#fff" stroke="#43204a" stroke-width="6" stroke-linejoin="round"><path d="M-13 12a13 13 0 0 1 26 0V58q8 -10 20 -4q8 -7 18 0q14 -4 18 10V92q0 34 -34 36H10q-16 -2 -26 -20L-38 76q-4 -16 12 -14l13 12z"/><path fill="none" stroke-linecap="round" d="M13 58V76M33 56V76M51 58V76"/></g></g>`; }
+  $('scene').innerHTML = s;
+  $('count').innerHTML = FRIENDS.map((f, i) => `<svg viewBox="0 0 30 30" class="${i < n ? 'on' : ''}"><path d="${star(15, 15.5, 13, .5)}"/></svg>`).join('');
+  $('count').setAttribute('aria-label', `${n} of ${FRIENDS.length} friends awake`);
+  $('say').textContent = all ? 'Hooray! Everyone is awake and the castle is full of colour!' : n ? `${n === 1 ? 'One friend is' : n + ' friends are'} awake. Who shall we wake next?` : 'Everyone is fast asleep. Tap a friend and colour them in to wake them up!';
+  $('again').hidden = n === 0;
+  $('sound').innerHTML = state.mute ? I.off : I.on;
+}
+const thumb = f => { f.thumb = portrait(f, 300, mine(f).awake).toDataURL(); };
+function openWindow(e) { const g = e.target.closest?.('.win'); if (g) { sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
+$('scene').addEventListener('click', openWindow);
+$('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
+$('sound').onclick = () => { state.mute = !state.mute; try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
+
+function party() {
+  sfx.tada(); speak('Hooray! Everyone is awake!');
+  for (let i = 0; i < 12; i++) setTimeout(() => burst(innerWidth * (.1 + Math.random() * .8), innerHeight * (.1 + Math.random() * .4), 42, 8), i * 380);
+}
+
+// ---------- colouring room ----------
+const K = 1.6, paint = $('paint'), lines = $('lines');
+for (const c of [paint, lines]) { c.width = W * K; c.height = H * K; }
+const pc = paint.getContext('2d'), lc = lines.getContext('2d');
+pc.scale(K, K); lc.scale(K, K);
+let cur = null, tool = 'brush', size = 1, colour = PAINTS[1], stroke = null, done = null, finished = new Set(), wasReady = false;
+
+const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['rub', I.rub, 'Rubber']];
+$('tools').innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" aria-label="${t[2]}">${t[1]}</button>`).join('');
+const potStyle = p => p === 'rainbow' ? `conic-gradient(${RAIN.join()},${RAIN[0]})` : p.startsWith('glit:') ? `radial-gradient(circle at 30% 30%,#fff 0 7%,#0000 9%),radial-gradient(circle at 68% 26%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 52% 55%,#fff 0 8%,#0000 10%),radial-gradient(circle at 26% 68%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 74% 70%,#fff 0 7%,#0000 9%),${p.slice(5)}` : p;
+$('pots').innerHTML = PAINTS.map((p, i) => `<button data-c="${i}" aria-label="${NAMES[i]}" style="background:${potStyle(p)}"></button>`).join('');
+function marks() {
+  const t = tool === 'brush' ? 's' + size : tool;
+  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-pressed', b.dataset.t === t); }
+  for (const b of $('pots').children) { const on = PAINTS[b.dataset.c] === colour && tool !== 'rub'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+}
+$('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (t[0] === 's') { tool = 'brush'; size = +t[1]; } else tool = t; sfx.pick(2); marks(); };
+$('pots').onclick = e => { const b = e.target.closest('button'); if (!b) return; colour = PAINTS[b.dataset.c]; if (tool === 'rub') tool = 'brush'; sfx.pick(+b.dataset.c); marks(); };
+
+// how much is coloured
+function cover(op, from = 0) {
+  const f = cur, D = f.dots;
+  if (op.k === 'fill') { const g = f.p[op.r].g; D.forEach((d, i) => { if (f.p[d[2]].g === g) done[i] = 1; }); return; }
+  const r2 = (op.s / 2 + 5) ** 2, v = op.k === 'rub' ? 0 : 1;
+  for (let k = from; k < op.p.length; k += 2) {
+    const x = op.p[k], y = op.p[k + 1], a = k ? op.p[k - 2] : x, b = k ? op.p[k - 1] : y, steps = Math.ceil(Math.hypot(x - a, y - b) / 12) || 1;
+    for (let q = 1; q <= steps; q++) {
+      const X = a + (x - a) * q / steps, Y = b + (y - b) * q / steps;
+      for (let i = 0; i < D.length; i++) if (D[i][2] === op.r && (D[i][0] - X) ** 2 + (D[i][1] - Y) ** 2 < r2) done[i] = v;
+    }
+  }
+}
+function progress(quiet) {
+  const f = cur, tot = [], got = []; let all = 0;
+  f.dots.forEach((d, i) => { tot[d[2]] = (tot[d[2]] || 0) + 1; if (done[i]) { got[d[2]] = (got[d[2]] || 0) + 1; all++; } });
+  const part = all / f.dots.length, pc100 = Math.min(1, part / NEEDED), ready = part >= NEEDED;
+  tot.forEach((t, r) => {
+    if ((got[r] || 0) / t > 0.85) { if (!finished.has(r) && !quiet) { const d = f.dots.filter(d => d[2] === r), m = d[d.length >> 1]; sparkleAt(m[0], m[1]); sfx.part(); } finished.add(r); } else finished.delete(r);
+  });
+  $('meter').firstChild.style.width = pc100 * 100 + '%';
+  $('meter').setAttribute('aria-valuenow', Math.round(pc100 * 100));
+  $('meter').classList.toggle('full', ready);
+  $('wake').disabled = !ready;
+  if (ready && !wasReady && !quiet) setTimeout(sfx.ready, 250);
+  wasReady = ready;
+  $('undo').disabled = !mine(f).ops.length;
+}
+function sparkleAt(x, y, n = 16) { const b = paint.getBoundingClientRect(); burst(b.left + x / W * b.width, b.top + y / H * b.height, n, 5); }
+function repaint() {
+  pc.clearRect(0, 0, W, H); drawPaint(pc, cur, mine(cur).ops);
+  done = new Uint8Array(cur.dots.length); mine(cur).ops.forEach(o => cover(o)); progress(true);
+}
+function openStudio(f) {
+  cur = prepare(f); finished = new Set(); wasReady = false; stroke = null;
+  $('who').textContent = f.name.replace(/ the .*|^Fairy /, ''); $('home').hidden = true; $('studio').hidden = false;
+  lc.clearRect(0, 0, W, H); drawLines(lc, f, mine(f).awake);
+  $('wake').textContent = mine(f).awake ? 'Ta-da!' : 'Wake up!';
+  repaint(); marks(); speak(f.name);
+}
+function goHome() {
+  endStroke(); thumb(cur); save(); cur = null;
+  $('studio').hidden = $('hello').hidden = true; $('home').hidden = false; drawScene();
+  if (awakeCount() === FRIENDS.length && !state.partied) { state.partied = true; save(); party(); }
+}
+
+const spot = e => { const b = paint.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * W), Math.round((e.clientY - b.top) / b.height * H)]; };
+let finger = null;
+function beginAt(x, y) {
+  const r = partAt(lc0, cur, x, y); if (r < 0) return false;
+  if (tool === 'fill') {
+    const op = { k: 'fill', r, c: colour }; mine(cur).ops.push(op); drawOp(pc, cur, op); cover(op); sparkleAt(x, y, 10); sfx.plop(); finger = null; progress(); save(); return true;
+  }
+  stroke = { k: tool, r, s: SIZES[tool === 'rub' ? 2 : size], p: [x, y] };
+  if (tool === 'brush') stroke.c = colour;
+  pc.save(); stencil(pc, cur, r); drawStroke(pc, stroke); cover(stroke);
+  return true;
+}
+const lc0 = document.createElement('canvas').getContext('2d');
+paint.addEventListener('pointerdown', e => {
+  if (finger !== null || e.button) return;          // one finger at a time, so a resting palm does no harm
+  e.preventDefault(); finger = e.pointerId;
+  try { paint.setPointerCapture(finger); } catch {}
+  beginAt(...spot(e));
+});
+paint.addEventListener('pointermove', e => {
+  if (e.pointerId !== finger) return;
+  const evs = e.getCoalescedEvents?.() || []; 
+  for (const v of evs.length ? evs : [e]) {
+    const [x, y] = spot(v);
+    if (!stroke) { if (tool === 'fill' || !beginAt(x, y)) continue; }
+    const p = stroke.p, n = p.length;
+    if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) continue;
+    p.push(x, y); drawStroke(pc, stroke, n); cover(stroke, n);
+  }
+});
+function endStroke() {
+  finger = null; if (!stroke) return;
+  pc.restore(); mine(cur).ops.push(stroke); stroke = null; progress(); save();
+}
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) paint.addEventListener(t, e => { if (e.pointerId === finger) endStroke(); });
+for (const t of ['touchstart', 'touchmove']) $('paper').addEventListener(t, e => e.preventDefault(), { passive: false });
+document.addEventListener('gesturestart', e => e.preventDefault());
+
+$('undo').onclick = () => { endStroke(); if (mine(cur).ops.pop()) { repaint(); save(); sfx.pick(0); } };
+$('wipe').onclick = () => { if (mine(cur).ops.length) ask('Clear this picture and start it again?', () => { mine(cur).ops = []; repaint(); save(); }); };
+$('back').onclick = () => { sfx.pick(1); goHome(); };
+$('wake').onclick = () => {
+  const m = mine(cur); m.awake = true; save();
+  portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
+  sfx.tada(); speak(`${cur.name} is awake!`);
+  for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
+};
+$('home2').onclick = () => { sfx.pick(5); goHome(); };
+
+// ---------- little question box ----------
+let onYes = null;
+function ask(q, yes) { $('q').textContent = q; onYes = yes; $('ask').hidden = false; $('no').focus({ preventScroll: true }); }
+$('yes').onclick = () => { $('ask').hidden = true; onYes?.(); };
+$('no').onclick = () => { $('ask').hidden = true; };
+$('again').onclick = () => ask('Put everyone back to sleep and play from the beginning?', () => { state = { f: {}, mute: state.mute, partied: false }; save(); FRIENDS.forEach(thumb); drawScene(); });
+
+// ---------- go! ----------
+function start(d) {
+  load(d?.state); FRIENDS.forEach(thumb); drawScene();
+  const f = FRIENDS.find(f => f.id === d?.open); if (f) openStudio(f);
+}
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ state, open: cur?.id }));
+if (hot?.ready) hot.ready(start); else start(hot?.data ?? {});
+}

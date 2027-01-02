@@ -1,0 +1,49 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<title>Unicorn castle</title>
+<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; colour each one in with a finger to wake them up, collect all eight and bring the castle's colours back. Pink sunset sky, storybook castle, big paint pots, glitter and rainbow paint. A digital colouring book or painting game.">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+
+<main id="home">
+  <svg id="scene" viewBox="0 -25 1000 1265" preserveAspectRatio="xMidYMax meet" aria-label="The castle"></svg>
+  <header>
+    <h1>Unicorn castle</h1>
+    <p id="say">Everyone is fast asleep. Tap a friend and colour them in to wake them up!</p>
+    <div id="count" role="img"></div>
+  </header>
+  <div class="corner">
+    <button id="sound" class="round" aria-label="Sound on or off"></button>
+    <button id="again" class="round" aria-label="Start the whole game again" hidden></button>
+  </div>
+</main>
+
+<main id="studio" hidden>
+  <nav>
+    <button id="back" class="round" aria-label="Back to the castle"></button>
+    <h2 id="who"></h2>
+    <button id="undo" class="round" aria-label="Undo"></button>
+    <button id="wipe" class="round" aria-label="Clear the picture"></button>
+  </nav>
+  <div id="easel"><div id="paper"><canvas id="paint"></canvas><canvas id="lines"></canvas></div></div>
+  <section id="kit">
+    <div id="meter" role="progressbar" aria-label="Wake-up magic" aria-valuemin="0" aria-valuemax="100"><i></i><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/></svg></div>
+    <div id="tools"></div>
+    <div id="pots"></div>
+    <button id="wake" disabled>Wake up!</button>
+  </section>
+</main>
+
+<div id="hello" class="veil" hidden><div><canvas id="star" width="640" height="800"></canvas><h2 id="hi"></h2><button id="home2">Into the castle!</button></div></div>
+<div id="ask" class="veil" hidden><div class="card"><h2 id="q"></h2><button id="yes">Yes</button><button id="no" class="soft">No, go back</button></div></div>
+<canvas id="fx" aria-hidden="true"></canvas>
+
+<script src="art.js"></script>
+<script src="game.js"></script>
+</body>
+</html>
