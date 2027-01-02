@@ -158,12 +158,12 @@ sfx.meow = (speed = 1.1) => {
   if (ac) readyMeow().then(b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = speed; g.gain.value = 0.7; s.connect(g).connect(ac.destination); s.start(); }).catch(() => {});
 };
 
-// Mummy's toots (stored in toots.js): small, wet, dry or big
-const tootBufs = {};
-sfx.toot = (kind = ['small', 'wet', 'dry'][Math.random() * 3 | 0], speed = .85 + Math.random() * .4) => {
+// Mummy's kisses (stored in kisses.js): small, soft, quick or big
+const kissBufs = {};
+sfx.kiss = (kind = ['small', 'soft', 'quick'][Math.random() * 3 | 0], speed = .85 + Math.random() * .4) => {
   if (state.mute) return;
   note(1, 0, 0.05, 'sine', 0.0002);
-  if (ac) (tootBufs[kind] ??= ac.decodeAudioData(Uint8Array.from(atob(TOOTS[kind]), c => c.charCodeAt(0)).buffer)).then(b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = speed; g.gain.value = 0.7; s.connect(g).connect(ac.destination); s.start(); }).catch(() => {});
+  if (ac) (kissBufs[kind] ??= ac.decodeAudioData(Uint8Array.from(atob(KISSES[kind]), c => c.charCodeAt(0)).buffer)).then(b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = speed; g.gain.value = 0.7; s.connect(g).connect(ac.destination); s.start(); }).catch(() => {});
 };
 
 // The speaking voice: the nicest British one this device has
@@ -185,7 +185,7 @@ function speak(t, wait = 0, pitch = 1) {
   } catch {}
 }
 const called = f => f.say || f.name;
-function greet(f) { if (f.meows) { sfx.meow(); speak(called(f), 850); } else if (f.toots) { sfx.toot('wet', 1); speak(called(f), 850); } else speak(called(f)); }
+function greet(f) { if (f.meows) { sfx.meow(); speak(called(f), 850); } else if (f.kisses) { sfx.kiss('big', 1); speak(called(f), 850); } else speak(called(f)); }
 
 // ---------- sparkles ----------
 const fx = $('fx'), fc = fx.getContext('2d'); let bits = [], running = false;
@@ -279,7 +279,7 @@ const open = n >= DOOR_OPENS;
   if (!state.jewels) s += `<g class="excl" pointer-events="none"><path d="M352 262a34 34 0 1 0 -24 32l24 12z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M304 246h26l11 13l-24 28l-24 -28z" fill="#5fe0d8" stroke="#43204a" stroke-width="4" stroke-linejoin="round"/><path d="M293 259h48" stroke="#43204a" stroke-width="3"/></g>`;
   const mum = FRIENDS.find(f => f.id === 'mummy');
   s += `<g class="win mummy" role="button" tabindex="0" data-i="${FRIENDS.indexOf(mum)}" aria-label="${mum.name}"><ellipse cx="346" cy="1229" rx="46" ry="9" fill="#43204a" opacity=".2"/><image class="bob" style="animation-delay:-1s" href="${mum.thumb}" x="240" y="984" width="200" height="250"/><rect class="frame" x="280" y="984" width="120" height="250" rx="20" fill="transparent" stroke="none" stroke-width="6"/>
-  ${state.pongs ? '' : '<g class="excl"><path transform="translate(262 1186) scale(.8)" fill="#b4dc4a" stroke="#43204a" stroke-width="6" d="M-30 26C-54 26 -52 -6 -30 -6C-26 -36 12 -38 20 -14C48 -18 54 24 30 26z"/><path d="M252 1184v5M270 1184v5M254 1195q7 7 14 0" fill="none" stroke="#43204a" stroke-width="4" stroke-linecap="round"/></g>'}</g>`;
+  ${state.pongs ? '' : '<g class="excl"><path transform="translate(262 1178) scale(.62)" fill="#ff3b6c" stroke="#43204a" stroke-width="8" stroke-linejoin="round" d="M0 -17C-7 -29 -21 -31 -29 -21C-35 -14 -42 -6 -50 -2C-38 24 -19 35 0 35C19 35 38 24 50 -2C42 -6 35 -14 29 -21C21 -31 7 -29 0 -17z"/><path d="M240 1177q11 -5 22 0q11 -5 22 0" fill="none" stroke="#43204a" stroke-width="4" stroke-linecap="round"/></g>'}</g>`;
   const rusty = FRIENDS.find(f => f.id === 'rusty');
   s += `<g class="win rusty" role="button" tabindex="0" data-i="${FRIENDS.indexOf(rusty)}" aria-label="${state.robot ? 'Rusty the Robot' : 'Grumpy Rusty the Robot'}"><ellipse cx="668" cy="1226" rx="62" ry="10" fill="#43204a" opacity=".2"/><image class="bob" href="${rusty.thumb}" x="590" y="1034" width="156" height="195"/><rect class="frame" x="590" y="1034" width="156" height="195" rx="20" fill="transparent" stroke="none" stroke-width="6"/>
   ${state.robot ? '' : `<g class="excl"><path d="M736 1040a30 30 0 1 1 22 28l-20 14z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M765 1022v22M765 1056v1" stroke="#e0283f" stroke-width="9" stroke-linecap="round"/></g>`}</g>`;
@@ -304,9 +304,9 @@ const thumb = f => {
 function openWindow(e) {
   if (e.target.closest?.('.gate')) return openDoor();
   const g = e.target.closest?.('.win'); if (g && FRIENDS[g.dataset.i].id === 'rusty' && !state.robot) return startFight();
-  if (g && FRIENDS[g.dataset.i].id === 'mummy' && !state.pongs) return startPongs();
+  if (g && FRIENDS[g.dataset.i].id === 'mummy' && !state.pongs) return startKisses();
   if (g && FRIENDS[g.dataset.i].id === 'isabella' && !state.jewels) return startCatch();
-  if (g) { if (!FRIENDS[g.dataset.i].meows && !FRIENDS[g.dataset.i].toots) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
+  if (g) { if (!FRIENDS[g.dataset.i].meows && !FRIENDS[g.dataset.i].kisses) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
 $('scene').addEventListener('click', openWindow);
 $('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
 $('sound').onclick = () => { state.mute = !state.mute; clearTimeout(talkTimer); try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
@@ -448,11 +448,11 @@ $('back').onclick = () => { sfx.pick(1); goHome(); };
 $('wake').onclick = () => {
   const m = mine(cur); m.awake = true; save();
   portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('by').textContent = cur.by ? `Drawn by ${cur.by}` : ''; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
-  if (cur.toots) sfx.toot('big', 1); if (cur.meows || cur.toots) { if (cur.meows) sfx.meow(1.15); setTimeout(sfx.tada, 750); } else sfx.tada();
-  speak(`${called(cur)} is awake!`, cur.meows || cur.toots ? 2000 : 0);
+  if (cur.kisses) sfx.kiss('big', 1); if (cur.meows || cur.kisses) { if (cur.meows) sfx.meow(1.15); setTimeout(sfx.tada, 750); } else sfx.tada();
+  speak(`${called(cur)} is awake!`, cur.meows || cur.kisses ? 2000 : 0);
   for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
 };
-$('star').onclick = () => { if (cur?.meows) sfx.meow(1 + Math.random() * 0.3); if (cur?.toots) sfx.toot(); };
+$('star').onclick = () => { if (cur?.meows) sfx.meow(1 + Math.random() * 0.3); if (cur?.kisses) sfx.kiss(); };
 $('home2').onclick = () => { sfx.pick(5); goHome(); };
 
 // ---------- Rusty robot attack ----------
@@ -470,7 +470,7 @@ function startFight() {
   requestAnimationFrame(fightTick);
 }
 function endFight() {
-  fight = rain = pongs = null; $('fight').hidden = true; $('home').classList.remove('fighting', 'catching'); thumb(rustyMan); thumb(izzyGirl); thumb(mummy); drawScene();
+  fight = rain = smooch = null; $('fight').hidden = true; $('home').classList.remove('fighting', 'catching'); thumb(rustyMan); thumb(izzyGirl); thumb(mummy); drawScene();
 }
 // where Rusty is standing at this moment
 function rustyBox() {
@@ -530,11 +530,11 @@ function fightTick(now) {
   }
   requestAnimationFrame(fightTick);
 }
-arena.addEventListener('pointerdown', e => { e.preventDefault(); if (pongs) return popAt(e.clientX, e.clientY); if (rain) { rain.to = e.clientX; try { arena.setPointerCapture(e.pointerId); } catch {} } else throwPaint(e.clientX, e.clientY); });
+arena.addEventListener('pointerdown', e => { e.preventDefault(); if (smooch) return catchKiss(e.clientX, e.clientY); if (rain) { rain.to = e.clientX; try { arena.setPointerCapture(e.pointerId); } catch {} } else throwPaint(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (fight && !fight.won && e.key === ' ' && e.target.tagName !== 'BUTTON') { const r = rustyBox(); throwPaint(r.x + r.w * (.35 + Math.random() * .3), r.y + r.h * (.2 + Math.random() * .5)); } });
 $('fback').onclick = () => { sfx.pick(1); try { speechSynthesis.cancel(); } catch {} endFight(); };
 $('refight').onclick = () => startFight();
-$('fcolour').onclick = () => { const go = $('fcolour').textContent.startsWith('Colour'), who = rain ? izzyGirl : pongs ? mummy : rustyMan; endFight(); if (go) openStudio(who); };
+$('fcolour').onclick = () => { const go = $('fcolour').textContent.startsWith('Colour'), who = rain ? izzyGirl : smooch ? mummy : rustyMan; endFight(); if (go) openStudio(who); };
 
 // ---------- Isabella's jewel rain ----------
 const CATCHES = 12;           // treasures needed to finish
@@ -590,67 +590,69 @@ arena.addEventListener('pointermove', e => { if (rain && (e.buttons || e.pointer
 addEventListener('keydown', e => { if (rain && /^Arrow(Left|Right)$/.test(e.key)) rain.to = Math.max(0, Math.min(innerWidth, rain.to + (e.key === 'ArrowLeft' ? -1 : 1) * innerWidth * .09)); });
 $('recatch').onclick = () => startCatch();
 
-// ---------- Mummy FartBag's pop the pongs ----------
-const POPS = 12;              // stinky clouds to pop
+// ---------- Mummy SmoochKiss's kiss jar ----------
+const KISS_GOAL = 12;         // kisses to catch
 const mummy = FRIENDS.find(f => f.id === 'mummy');
-let pongs = null, pongPic = null, beanPic = null, tinPic = null;
-$('repong').innerHTML = icon('<path d="M7 18.500c-5.500 0-5.500-7.500-.5-7.500C7 5 15 4.500 16.500 9.500c6-.5 6.500 9 0 9z"/><path d="M9.500 12.500v.5M14 12.500v.5M9.500 15.500q2.200 1.500 4.500 0"/>');
-function startPongs() {
-  pongPic ??= picCanvas('pong', 220); beanPic ??= picCanvas('bean', 120); tinPic ??= picCanvas('tin', 360);
-  pongs = { got: 0, t: 0, next: 2, clouds: [], bean: null, fed: false, puff: 0, won: 0, pic: portrait(mummy, 640, true, undefined, coatOf(mummy)), last: performance.now() };
-  $('fname').textContent = 'Too many baked beans!'; $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
-  const t = 'Oops! I ate too many baked beans! Pop my stinky clouds!';
-  $('fsay').textContent = t; sfx.toot('wet', 1); speak(t, 850); requestAnimationFrame(pongTick);
+let smooch = null, smoochPics = null;      // (a finished game is saved as state.pongs, its first name)
+$('repong').innerHTML = icon('<path d="M12 8.500c-2-3-5.500-3-7-.5-.8 1.300-2 2.800-3.500 3.500 2.500 5 6.500 7 10.500 7s8-2 10.500-7c-1.500-.7-2.700-2.200-3.500-3.500-1.500-2.500-5-2.500-7 .5z"/><path d="M5 11.800q3.500-1.300 7 .2 3.500-1.500 7-.2"/>');
+function startKisses() {
+  smoochPics ??= { kiss: picCanvas('kiss', 220), heart: picCanvas('heart', 220), jar: picCanvas('jar', 400) };
+  smooch = { got: 0, t: 0, next: 1.6, n: 0, kisses: [], flying: [], jar: [], puff: 0, won: 0, pic: portrait(mummy, 640, true, undefined, coatOf(mummy)), last: performance.now() };
+  $('fname').textContent = "Mummy's kisses!"; $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
+  const t = 'Mwah! Catch my kisses and fill up the jar!';
+  $('fsay').textContent = t; sfx.kiss('big', 1); speak(t.slice(6), 850); requestAnimationFrame(kissTick);
 }
-function popAt(x, y) {
-  const g = pongs; if (!g || g.won) return;
-  const q = g.clouds.filter(q => Math.hypot(q.x - x, q.y - y) < q.r + 22).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
+function catchKiss(x, y) {
+  const g = smooch; if (!g || g.won) return;
+  const q = g.kisses.filter(q => Math.hypot(q.x - x, q.y - y) < q.r + 22).sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0];
   if (!q) return;
-  g.clouds.splice(g.clouds.indexOf(q), 1); g.got++; burst(q.x, q.y, 18, 7, ['#b4dc4a', '#8cc21e', '#ffd93c', '#fff']); sfx.pick(g.got); sfx.plop();
-  $('fbar').firstChild.style.width = g.got / POPS * 100 + '%';
-  if (g.got === POPS / 2) { $('fsay').textContent = 'Pardon me! Just one more bean!'; speak('Pardon me! Just one more bean!', 300); }
-  if (g.got < POPS) return;
-  const first = !state.pongs, t = first ? 'Phew! No more beans for me! You won a sticker!' : 'Phew! No more beans for me!';
-  g.won = .001; g.clouds = []; state.pongs = true; save(); $('fsay').textContent = t;
-  sfx.toot('big', 1); setTimeout(sfx.tada, 1500); speak(t, 2700);              // one last big one
+  g.kisses.splice(g.kisses.indexOf(q), 1); g.flying.push({ x: q.x, y: q.y, r: q.r, pic: q.pic, k: 0 }); g.got++;
+  burst(q.x, q.y, 16, 7, ['#ff3b6c', '#ff7fb5', '#ffd93c', '#fff']); sfx.pick(g.got);
+  $('fbar').firstChild.style.width = g.got / KISS_GOAL * 100 + '%';
+  if (g.got === KISS_GOAL / 2) { $('fsay').textContent = 'Lots more kisses for you!'; speak('Lots more kisses for you!', 300); }
+  if (g.got < KISS_GOAL) return;
+  const first = !state.pongs, t = first ? 'One great big kiss for you! You won a sticker!' : 'One great big kiss for you!';
+  g.won = .001; g.kisses = []; state.pongs = true; save(); $('fsay').textContent = t;
+  sfx.kiss('big', .85); setTimeout(sfx.tada, 900); speak(t, 2100);
   for (let i = 0; i < 6; i++) setTimeout(() => burst(innerWidth * (.15 + .14 * i), innerHeight * .4, 30, 9), i * 220);
   $('fcolour').textContent = first || !mine(mummy).ops.length ? 'Colour Mummy in!' : 'Hooray for Mummy!'; $('fend').hidden = false;
 }
-function pongTick(now) {
-  const g = pongs; if (!g) return;
+function kissTick(now) {
+  const g = smooch; if (!g) return;
   const s = Math.min(.05, Math.max(0, (now - g.last) / 1000)), d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, c = ac2;
   g.last = now; g.t += s; g.puff = Math.max(0, g.puff - s); if (g.won) g.won += s;
   if (arena.width !== Math.round(w * d) || arena.height !== Math.round(h * d)) { arena.width = Math.round(w * d); arena.height = Math.round(h * d); }
   c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const put = (pic, x, y, z) => c.drawImage(pic, x - z / 2, y - z / 2, z, z);
   const tall = Math.min(h * .46, w * .95), roam = Math.min(w / 2 - tall * .25, tall * .8);
   if (!g.won) g.x = w / 2 + Math.sin(g.t * .7) * roam; else g.x += (w / 2 - g.x) * Math.min(1, s * 4);
-  const lift = g.won ? Math.max(0, Math.sin(Math.min(1, g.won / 1.9) * Math.PI)) * h * .2 : g.puff * 40 + Math.abs(Math.sin(g.t * 6)) * 7;   // the big one makes her take off
   const foot = h * .97 - (g.won ? Math.min(78, h * .12) : 0), size = Math.max(70, Math.min(110, h * .125));
+  const lift = Math.abs(Math.sin(g.t * (g.won ? 7 : 6))) * (g.won ? 26 : 7), my = foot - tall * .76;
   if (!g.won && (g.next -= s) < 0) {
-    g.next = 1.15; g.fed = false; g.puff = .35; sfx.toot();
+    g.next = 1.15; g.puff = .4; sfx.kiss();
     const side = g.x > w * .7 ? -1 : g.x < w * .3 ? 1 : Math.random() < .5 ? -1 : 1;
-    g.clouds.push({ x: g.x + side * tall * .2, y: foot - tall * .3, vx: side * (30 + Math.random() * 60), r: size / 2, t: Math.random() * 6, age: 0 });
+    g.kisses.push({ x: g.x + side * tall * .1, y: my, vx: side * (35 + Math.random() * 60), r: size / 2, t: Math.random() * 6, age: 0, pic: g.n++ % 3 === 2 ? smoochPics.heart : smoochPics.kiss });
   }
-  // the giant tin: a bean jumps from it into her mouth just before every toot
-  const tin = Math.max(84, Math.min(170, h * .2)), tx = tin * .55, ty = h * .97 - tin * .45, mx = g.x - tall * .03, my = foot - lift - tall * .84;
-  c.drawImage(tinPic, tx - tin / 2, ty - tin / 2, tin, tin);
-  if (!g.won && g.next < .6 && !g.fed) { g.fed = true; g.bean = 0; }
+  // the jar fills up with every kiss she catches
+  const jar = Math.max(92, Math.min(180, h * .21)), jx = jar * .55, jy = h * .97 - jar * .47;
+  put(smoochPics.jar, jx, jy, jar);
+  g.jar.forEach((pic, i) => put(pic, jx + ((i % 4) - 1.5) * jar * .165, jy + jar * (.27 - (i >> 2) * .15), jar * .2));
   c.fillStyle = '#43204a33'; c.beginPath(); c.ellipse(g.x, foot, tall * .2, 10, 0, 0, 7); c.fill();
-  if (g.won && g.won < 1.7) for (let i = 0; i < 5; i++) { c.globalAlpha = .75; c.drawImage(pongPic, g.x - size * .5 + Math.sin(g.won * 14 + i * 2) * 42, foot - lift - size * .3 + i * 12, size * .8, size * .8); } c.globalAlpha = 1;
-  c.save(); c.translate(g.x, foot - lift); c.rotate(Math.sin(g.t * 6) * .035 + (g.puff ? Math.sin(g.t * 45) * .035 : 0)); c.drawImage(g.pic, -tall * .4, -tall, tall * .8, tall); c.restore();
-  if (g.bean !== null && !g.won) {
-    g.bean += s / .5; const k = g.bean, z = Math.max(26, h * .05) * (1.2 - k * .5);
-    if (k >= 1) g.bean = null; else { c.save(); c.translate(tx + (mx - tx) * k, ty - tin * .3 + (my - ty + tin * .3) * k - Math.sin(k * Math.PI) * h * .1); c.rotate(k * 9); c.drawImage(beanPic, -z, -z, z * 2, z * 2); c.restore(); }
+  if (g.won) { const k = Math.min(1, g.won * 2.5); put(smoochPics.heart, g.x, foot - tall * .52, tall * 1.15 * (k + Math.sin(k * Math.PI) * .2 + Math.sin(g.t * 5) * .02)); }      // one great big one
+  c.save(); c.translate(g.x, foot - lift); c.rotate(Math.sin(g.t * 6) * .035); c.scale(1 + g.puff * .12, 1 - g.puff * .08); c.drawImage(g.pic, -tall * .4, -tall, tall * .8, tall); c.restore();
+  for (const q of g.kisses) {
+    q.age += s; q.y -= h * .09 * s; q.x = Math.max(q.r, Math.min(w - q.r, q.x + q.vx * s + Math.sin(g.t * 2 + q.t) * .6));
+    put(q.pic, q.x, q.y, q.r * 2 * Math.min(1, .25 + q.age * 2) * (1 + Math.sin(g.t * 5 + q.t) * .05));
   }
-  for (const q of g.clouds) {
-    q.age += s; q.y -= h * .13 * s; q.x = Math.max(q.r, Math.min(w - q.r, q.x + q.vx * s + Math.sin(g.t * 2 + q.t) * .6));
-    const k = Math.min(1, .25 + q.age * 2) * (1 + Math.sin(g.t * 5 + q.t) * .05), z = q.r * 2 * k; c.drawImage(pongPic, q.x - z / 2, q.y - z / 2, z, z);
-  }
-  g.clouds = g.clouds.filter(q => q.y > -q.r);            // missed ones just drift away: nobody can lose
-  requestAnimationFrame(pongTick);
+  g.kisses = g.kisses.filter(q => q.y > -q.r);            // missed ones just drift away: nobody can lose
+  g.flying = g.flying.filter(q => {
+    q.k += s / .55; if (q.k >= 1) { g.jar.push(q.pic); sfx.plop(); return false; }
+    put(q.pic, q.x + (jx - q.x) * q.k, q.y + (jy - jar * .4 - q.y) * q.k - Math.sin(q.k * Math.PI) * h * .1, q.r * 2 * (1 - q.k * .6)); return true;
+  });
+  requestAnimationFrame(kissTick);
 }
-addEventListener('keydown', e => { if (pongs && e.key === ' ' && e.target.tagName !== 'BUTTON') { const q = pongs.clouds[0]; if (q) popAt(q.x, q.y); } });
-$('repong').onclick = () => startPongs();
+addEventListener('keydown', e => { if (smooch && e.key === ' ' && e.target.tagName !== 'BUTTON') { const q = smooch.kisses[0]; if (q) catchKiss(q.x, q.y); } });
+$('repong').onclick = () => startKisses();
 
 // ---------- little question box ----------
 let onYes = null;

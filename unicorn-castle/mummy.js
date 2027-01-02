@@ -1,4 +1,4 @@
-// Mummy FartBag, traced from a felt-tip drawing. Shapes are kept just as they were drawn.
+// Mummy SmoochKiss, traced from a felt-tip drawing. Shapes are kept just as they were drawn.
 {
   const X = x => (x - 660) * 0.53 + 400, Y = y => (y - 175) * 0.53 + 18;
   const T = d => { let x = true; return d.replace(/-?\d+(\.\d+)?/g, v => { const r = x ? X(v) : Y(v); x = !x; return n1(r); }); };
@@ -13,7 +13,7 @@
     cheek(c, X(476), Y(512), 12); cheek(c, X(638), Y(512), 12);
     line(c, T('M518 510 Q568 590 618 506'), 15); c.strokeStyle = '#ff9a3c'; c.lineWidth = 8; c.stroke(new Path2D(T('M518 510 Q568 590 618 506')));
   };
-  FRIENDS.push({ id: 'mummy', name: 'Mummy FartBag', say: 'Mummy Fart Bag', by: 'Izzy', extra: true, toots: true, pen: 0.7,
+  FRIENDS.push({ id: 'mummy', name: 'Mummy SmoochKiss', say: 'Mummy Smooch Kiss', by: 'Izzy', extra: true, kisses: true, pen: 0.7,
     paint: { shoes: '#8fc6e8', arms: '#8fc6e8', hair: '#8a5a3c', edge: '#e0505a', tips: '#ffd630', teal: '#86cfae', green: '#8cc21e', orange: '#ff9a2b', purple: '#8468d8', pink: '#e08a88', stripe: '#3f5fc8', skin: '#ffe6d6', crown: '#ffd630' },
     parts: [
       ['legs', T('M768 1772 L802 1764 L872 1892 L846 1920 Z') + ' ' + T('M858 1620 L890 1618 C912 1690 950 1738 1004 1785 L984 1812 C930 1762 885 1700 858 1620 Z'), { g: 'shoes' }],
