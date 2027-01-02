@@ -16,15 +16,93 @@ const NEEDED = 0.7;           // how much must be coloured before a friend can w
 // ---------- saved game (kept on this device) ----------
 // state.f[friend] = {ops: every brush stroke, awake: true/false}
 const KEY = 'unicorn-castle-1';
-let state = { f: {}, mute: false, partied: 0, prizes: {} };
-function load(d) {
-  try { d = d && d.f ? d : JSON.parse(localStorage.getItem(KEY)); } catch { d = null; }
-  if (d && d.f) state = { prizes: {}, ...d, partied: d.partied === true ? 8 : +d.partied || 0 };
+let state = { f: {}, mute: false, partied: 0, prizes: {}, era: 0 };
+// Each picture remembers when it was last changed ("at"). Wherever two copies meet (this browser, another tab,
+// a reload, the backup) the newest copy of EACH picture wins, so an old copy can never wipe out newer colouring.
+// "era" goes up only when someone chooses to start the whole game again.
+const seen = {};              // what each picture looked like when it was last saved
+const sig = m => `${m.ops.length}|${!!m.awake}`;
+function tidy(d) {
+  if (!d || typeof d.f !== 'object' || !d.f) return null;
+  const s = { mute: false, ...d, prizes: { ...d.prizes }, f: {}, era: +d.era || 0, partied: d.partied === true ? 8 : +d.partied || 0 };
+  for (const k in d.f) { const m = d.f[k]; if (m && Array.isArray(m.ops)) { m.at = +m.at || (m.ops.length || m.awake ? 1 : 0); s.f[k] = m; } }
+  return s;
 }
-function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
-const mine = f => state.f[f.id] ??= { ops: [], awake: false };
+function merge(a, b) {        // a = what is on screen now
+  if (!b) return a; if (!a) return b;
+  if (a.era !== b.era) return { ...(a.era > b.era ? a : b), mute: a.mute };
+  const s = { ...b, ...a, f: { ...a.f }, prizes: { ...b.prizes, ...a.prizes }, partied: Math.max(a.partied, b.partied) };
+  for (const k of ['robot', 'jewels', 'pongs']) if (a[k] || b[k]) s[k] = true;
+  for (const k in b.f) { const m = a.f[k], n = b.f[k]; if (!m || n.at > m.at || (n.at === m.at && n.ops.length > m.ops.length)) s.f[k] = n; }
+  return s;
+}
+function stored() { try { return tidy(JSON.parse(localStorage.getItem(KEY))); } catch { return null; } }
+function adopt(s) { state = s; for (const k in s.f) seen[k] = sig(s.f[k]); }
+function load(d) { adopt(merge(merge(stored(), tidy(d)), null) || state); }
+function save() {
+  for (const k in state.f) { const m = state.f[k]; if (seen[k] !== sig(m)) { if (seen[k] !== undefined || m.ops.length) m.at = Math.max(Date.now(), (m.at || 0) + 1); seen[k] = sig(m); } }
+  const other = stored(); if (other) adopt(merge(state, other));      // another tab may have coloured something too
+  try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {}
+  backup.soon();
+}
+const mine = f => state.f[f.id] ??= { ops: [], awake: false, at: 0 };
 const CASTLE = FRIENDS.filter(f => !f.extra);   // the ones with a castle window (Rusty lives on the lawn)
 const awakeCount = () => CASTLE.filter(f => state.f[f.id]?.awake).length;
+
+// ---------- private backup, kept with the game's link (only when opened from claude.ai while signed in) ----------
+// Every picture has its own pages: '<code>.<slot>.<page>'. Two slots take turns, so a half-finished save never harms the last good one.
+const backup = (() => {
+  const PAGE = 180000, code = id => 'p' + [...id].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7).toString(36);
+  let shelf = null, sent = {}, slot = {}, sentGame = '', timer = 0, busy = null, pulling = null;
+  const game = () => JSON.stringify({ era: state.era, partied: state.partied, prizes: state.prizes, robot: !!state.robot, jewels: !!state.jewels, pongs: !!state.pongs });
+  async function pull() {
+    const docs = {}; for (const d of (await shelf.get()).docs) docs[d.id] = d.data();
+    const got = { f: {}, prizes: {}, partied: 0, era: 0, ...(docs.game ? JSON.parse(docs.game.d) : {}) };
+    sentGame = docs.game?.d || '';
+    for (const f of FRIENDS) for (const s of [0, 1]) {
+      const c = code(f.id), first = docs[`${c}.${s}.0`]; if (!first || first.era !== got.era || (got.f[f.id]?.at || 0) >= first.at) continue;
+      let text = ''; for (let i = 0; i < first.n; i++) { const q = docs[`${c}.${s}.${i}`]; if (q?.at !== first.at) { text = null; break; } text += q.d; }
+      if (text === null) continue;
+      try { got.f[f.id] = { ops: JSON.parse(text), awake: !!first.awake, at: first.at }; sent[f.id] = first.era + ':' + first.at; slot[f.id] = s; } catch {}
+    }
+    while (stroke || moving || pinch) await new Promise(r => setTimeout(r, 300));       // never swap a picture under a painting finger
+    const before = state; adopt(merge(state, tidy(got)));
+    const fresh = FRIENDS.filter(f => state.f[f.id] !== before.f[f.id]);
+    if (fresh.length || before.era !== state.era || game() !== sentGame) { save(); }
+    for (const f of fresh) thumb(f);
+    if (cur && fresh.includes(cur)) { showView(view); $('wake').textContent = mine(cur).awake || cur.open ? 'Ta-da!' : 'Wake up!'; }
+    if (!$('home').hidden && !fight && !rain && !smooch) drawScene();
+  }
+  async function push() {
+    const g = game(); if (g !== sentGame) { await shelf.doc('game').set({ d: g }); sentGame = g; }
+    for (const f of FRIENDS) {
+      const m = state.f[f.id], era = state.era; if (!m || !m.at || sent[f.id] === era + ':' + m.at) continue;
+      const at = m.at, awake = !!m.awake, text = JSON.stringify(m.ops), n = Math.max(1, Math.ceil(text.length / PAGE)), s = slot[f.id] === 0 ? 1 : 0;
+      for (let i = n - 1; i >= 0; i--) await shelf.doc(`${code(f.id)}.${s}.${i}`).set({ at, era, awake, n, d: text.slice(i * PAGE, (i + 1) * PAGE) });
+      slot[f.id] = s; sent[f.id] = era + ':' + at;
+    }
+  }
+  function now() {
+    clearTimeout(timer); timer = 0; if (!shelf) return; if (busy) return soon();
+    busy = push().catch(() => { timer = setTimeout(now, 30000); }).finally(() => { busy = null; });
+  }
+  function soon() { if (shelf && !timer) timer = setTimeout(now, 2500); }
+  async function open() {
+    if (pulling) return pulling;
+    return pulling = (async () => {
+      try {
+        if (!shelf) {
+          const use = window.claude?.use; if (!use) return;
+          const [db, user] = await Promise.all([use('db'), use('user')]), id = await user?.id(); if (!db || !id) return;
+          const c = db.collection('data/users/' + id); shelf = c; try { await pull(); } catch (e) { shelf = null; throw e; }
+        } else await pull();
+        now();
+      } catch { setTimeout(open, 30000); } finally { pulling = null; }
+    })();
+  }
+  addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') now(); else if (shelf) open(); });
+  return { soon, now, open };
+})();
 
 // ---------- get the drawings ready ----------
 function prepare(f) {
@@ -432,7 +510,7 @@ function openStudio(f) {
   fillSheet(); showView({ z: 1, x: 0, y: 0 }); marks(); greet(f);
 }
 function goHome() {
-  endStroke(); clearTimeout(moving); moving = null; thumb(cur); save(); cur = null;
+  endStroke(); clearTimeout(moving); moving = null; thumb(cur); save(); backup.now(); cur = null;
   $('studio').hidden = $('hello').hidden = true; $('home').hidden = false; drawScene();
   if (awakeCount() === CASTLE.length && state.partied !== CASTLE.length) { state.partied = CASTLE.length; save(); party(); }
 }
@@ -723,7 +801,7 @@ let onYes = null;
 function ask(q, yes) { $('q').textContent = q; onYes = yes; $('ask').hidden = false; $('no').focus({ preventScroll: true }); }
 $('yes').onclick = () => { $('ask').hidden = true; onYes?.(); };
 $('no').onclick = () => { $('ask').hidden = true; };
-$('again').onclick = () => ask('Put everyone back to sleep and play from the beginning?', () => { state = { f: {}, mute: state.mute, partied: 0, prizes: {} }; save(); FRIENDS.forEach(thumb); drawScene(); });
+$('again').onclick = () => ask('Put everyone back to sleep and play from the beginning?', () => { state = { f: {}, mute: state.mute, partied: 0, prizes: {}, era: Math.max(Date.now(), state.era + 1) }; for (const k in seen) delete seen[k]; save(); backup.now(); FRIENDS.forEach(thumb); drawScene(); });
 
 // ---------- spelling game (words are in spelling.js) ----------
 $('qback').innerHTML = I.castle; $('hear').innerHTML = I.on;
@@ -781,7 +859,7 @@ addEventListener('keydown', e => { if (!word || $('quiz').hidden || e.ctrlKey ||
 
 // ---------- go! ----------
 function start(d) {
-  load(d?.state); FRIENDS.forEach(thumb); drawScene();
+  load(d?.state); FRIENDS.forEach(thumb); drawScene(); backup.open();
   const f = FRIENDS.find(f => f.id === d?.open); if (f) openStudio(f);
 }
 const hot = window.claude?.hot;
