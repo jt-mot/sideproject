@@ -18,6 +18,9 @@ const PICS = {
   paw: [['M0 -2 C18 -2 34 22 26 34 C18 46 8 36 0 36 C-8 36 -18 46 -26 34 C-34 22 -18 -2 0 -2 Z', '#ff9a5c'], [oval(-34, -6, 10, 13) + oval(34, -6, 10, 13) + oval(-14, -28, 11, 14) + oval(14, -28, 11, 14), '#ff9a5c']],
   gem: [['M-26 -32 L26 -32 L46 -8 L0 42 L-46 -8 Z', '#5fe0d8'], ['M-46 -8 L46 -8 M-26 -32 L-16 -8 L0 42 L16 -8 L26 -32 M-16 -8 L0 -32 L16 -8', null]],
   cloud: [['M-30 26 C-54 26 -52 -6 -30 -6 C-26 -36 12 -38 20 -14 C48 -18 54 24 30 26 Z', '#dff3ff'], EYES, SMILE],
+  bean: [['M-34 -6 C-34 -34 -2 -36 8 -20 C16 -10 24 -14 34 -4 C48 14 30 38 4 32 C-20 28 -34 14 -34 -6 Z', '#f08a3c'], ['M-22 -10 C-20 -20 -10 -22 -4 -18', null], [oval(-8, 2, 3, 4) + oval(12, 6, 3, 4), INK], ['M-5 13 Q2 20 9 15', null]],
+  tin: [['M-36 -28 L36 -28 L36 36 C20 46 -20 46 -36 36 Z', '#5cc4d6'], ['M-36 -12 C-16 -4 16 -4 36 -12 L36 24 C16 32 -16 32 -36 24 Z', '#fff3c4'], ['M-20 6 C-20 -4 -8 -4 -4 2 C0 6 6 4 12 8 C18 16 8 24 -2 21 C-12 18 -20 14 -20 6 Z', '#f08a3c'], [oval(0, -28, 36, 10), '#d8502a'], [oval(-16, -30, 10, 7) + oval(4, -33, 10, 7) + oval(20, -28, 9, 6), '#f08a3c']],
+  pong: [['M-30 26 C-54 26 -52 -6 -30 -6 C-26 -36 12 -38 20 -14 C48 -18 54 24 30 26 Z', '#b4dc4a'], EYES, ['M-9 10 Q0 21 9 10 Z', '#fff'], ['M-22 -8 L-10 -4 M22 -8 L10 -4', null]],   // a stinky cloud
   // prizes from the spelling game
   wand: [['M-5 2 L5 2 L5 50 L-5 50 Z', '#a875f0'], [star(0, -16, 36, .54), '#ffd03a'], [heart(0, -15, 10), '#ff5c8f']],
   treasure: [['M-42 -2 L42 -2 L38 40 L-38 40 Z', '#b9693a'], [bumpy(0, -6, 31, 12, 7, 1.4), '#ffd03a'], ['M-44 -8 C-44 -48 44 -48 44 -8 L36 -18 L-36 -18 Z', '#d98a4b'], ['M-44 2 L44 2 L43 12 L-43 12 Z', '#ffd03a'], ['M-9 2 L9 2 L9 22 Q0 28 -9 22 Z', '#fff3c4'], [oval(0, 13, 3, 4), INK]],
@@ -41,12 +44,12 @@ const PICS = {
   ring: [[oval(0, 16, 32, 31), '#ffc93c'], [oval(0, 18, 21, 20), '#fff'], ['M-15 -44 L15 -44 L25 -31 L0 -6 L-25 -31 Z', '#5fe0d8'], ['M-25 -31 L25 -31 M-8 -31 L0 -6 L8 -31', null]],
 };
 // Rusty and Isabella become stickers too, using their own drawings and colours
-for (const id of ['rusty', 'isabella']) {
+for (const id of ['rusty', 'isabella', 'mummy']) {
   const f = FRIENDS.find(f => f.id === id);
   PICS[id] = { zoom: 0.1, x: 400, y: 500, pen: 1, layers: f.parts.map(([name, d, o]) => [d, f.paint[o.g || name]]), faces: f.parts.map(p => p[2].face).filter(Boolean) };
 }
-// The sticker tray. The last five are prizes: three for spelling, one from Rusty and one from Isabella.
-const STICKERS = ['heart', 'star', 'flower', 'crown', 'bow', 'butterfly', 'rainbow', 'moon', 'cupcake', 'strawberry', 'paw', 'gem', 'cloud', 'wand', 'treasure', 'unicorn', 'rusty', 'isabella'];
+// The sticker tray. The last six are prizes: three for spelling, then one each from Rusty, Isabella and Mummy.
+const STICKERS = ['heart', 'star', 'flower', 'crown', 'bow', 'butterfly', 'rainbow', 'moon', 'cupcake', 'strawberry', 'paw', 'gem', 'cloud', 'wand', 'treasure', 'unicorn', 'rusty', 'isabella', 'mummy'];
 
 function drawPic(c, name, x, y, size, grey) {
   const pic = PICS[name], list = pic.layers || pic, z = pic.zoom || 1;
