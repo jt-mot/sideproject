@@ -2,19 +2,12 @@
 {
   const T = d => { let x = true; return d.replace(/-?\d+(\.\d+)?/g, v => { const r = x ? (v - 760) * 0.52 + 400 : (v - 95) * 0.52 + 18; x = !x; return n1(r); }); };
   const at = (x, y) => [(x - 760) * 0.52 + 400, (y - 95) * 0.52 + 18];
-  const face = (c, awake) => {
-    for (const [x, y] of [[640, 345], [684, 332]]) {
-      const [a, b] = at(x, y);
-      c.strokeStyle = INK; c.lineWidth = 4; c.beginPath();
-      if (awake) { c.ellipse(a, b, 6, 9, 0, 0, 7); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(a, b + 2, 3.5, 0, 7); c.fill(); }
-      else { c.arc(a, b, 7, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke(); }
-      line(c, `M${a - 3} ${b - 10} L${a - 9} ${b - 21} M${a + 3} ${b - 10} L${a + 9} ${b - 21}`, 4);
-    }
+  const face = c => {
     cheek(c, ...at(628, 378), 8); cheek(c, ...at(728, 366), 8);
     line(c, T('M656 376 Q690 418 716 366'), 5);
   };
-  FRIENDS.push({ id: 'isabella', name: 'Princess Isabella', by: 'Izzy', extra: true, pen: 0.65,   // pen = finer outlines
-    paint: { shoes: '#e0404a', arms: '#ffd630', hair: '#8a5a3c', edge: '#ffb3b8', petals: '#8468d8', yellow: '#ffd630', green: '#8cc21e', ribbon: '#7fc4e0', hem: '#7fd0b0', top: '#e0747c', collar: '#f08a92', jewel: '#d9606a', skin: '#ffe6d6', crown: '#ffd630', gems: '#e0747c' },
+  FRIENDS.push({ id: 'isabella', name: 'Princess Isabella', by: 'Izzy', extra: true, open: true, pen: 0.65,   // pen = finer outlines
+    paint: { shoes: '#e0404a', arms: '#ffd630', hair: '#8a5a3c', edge: '#ffb3b8', petals: '#8468d8', yellow: '#ffd630', green: '#8cc21e', ribbon: '#7fc4e0', hem: '#7fd0b0', top: '#e0747c', collar: '#f08a92', jewel: '#d9606a', skin: '#ffe6d6', crown: '#ffd630', eyes: '#ffffff', gems: '#e0747c' },
     parts: [
       ['legs', T('M752 1545 L800 1545 C800 1650 806 1740 820 1800 L776 1836 C760 1740 752 1650 752 1545 Z') + ' ' + T('M932 1470 L972 1470 C972 1540 980 1580 994 1616 L954 1656 C942 1590 938 1540 932 1470 Z'), { g: 'shoes' }],
       ['shoes', T('M775 1862 C775 1800 830 1768 890 1770 C950 1772 975 1810 970 1850 C965 1910 920 1945 875 1942 C825 1940 800 1890 775 1862 Z') + ' ' + T('M950 1655 C955 1620 1000 1595 1030 1562 C1060 1535 1105 1535 1102 1572 C1100 1620 1075 1650 1050 1680 C1020 1715 960 1720 948 1690 Z'), {}],
@@ -34,5 +27,6 @@
       ['skin', T('M600 300 C586 364 620 424 690 428 C754 422 770 350 763 290 C750 255 720 245 680 250 C640 255 605 270 600 300 Z'), { face }],
       ['hair', T('M590 318 C612 250 680 226 776 236 L784 264 C710 254 650 268 612 322 Z'), { g: 'hair' }],
       ['gems', T(oval(613, 164, 27, 33)) + ' ' + T(oval(684, 117, 29, 22)) + ' ' + T(oval(740, 112, 21, 20)), {}],
+      openEyes([at(637, 343), at(687, 331)], 9, 12, (c, x, y) => line(c, `M${x - 4} ${y - 12} L${x - 10} ${y - 23} M${x + 4} ${y - 12} L${x + 10} ${y - 23}`, 4)),
     ] });
 }

@@ -45,7 +45,7 @@ const PICS = {
 // Rusty and Isabella become stickers too, using their own drawings and colours
 for (const id of ['rusty', 'isabella', 'mummy']) {
   const f = FRIENDS.find(f => f.id === id);
-  PICS[id] = { zoom: 0.1, x: 400, y: 500, pen: 1, layers: f.parts.map(([name, d, o]) => [d, f.paint[o.g || name]]), faces: f.parts.map(p => p[2].face).filter(Boolean) };
+  PICS[id] = { zoom: 0.1, x: 400, y: 500, pen: 1, layers: f.parts.map(([name, d, o]) => [d, f.paint[o.g || name], o.bare]), faces: f.parts.map(p => p[2].face).filter(Boolean) };
 }
 // The sticker tray. The last six are prizes: three for spelling, then one each from Rusty, Isabella and Mummy.
 const STICKERS = ['heart', 'star', 'flower', 'crown', 'bow', 'butterfly', 'rainbow', 'moon', 'cupcake', 'strawberry', 'paw', 'gem', 'cloud', 'wand', 'treasure', 'unicorn', 'rusty', 'isabella', 'mummy'];

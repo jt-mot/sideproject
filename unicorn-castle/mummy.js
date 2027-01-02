@@ -2,19 +2,12 @@
 {
   const X = x => (x - 660) * 0.53 + 400, Y = y => (y - 175) * 0.53 + 18;
   const T = d => { let x = true; return d.replace(/-?\d+(\.\d+)?/g, v => { const r = x ? X(v) : Y(v); x = !x; return n1(r); }); };
-  const face = (c, awake) => {
-    for (const [x, y] of [[518, 462], [592, 466]]) {
-      const a = X(x), b = Y(y);
-      c.strokeStyle = INK; c.lineWidth = 5; c.beginPath();
-      if (awake) { c.ellipse(a, b, 9, 12, 0, 0, 7); c.fillStyle = '#fff'; c.fill(); c.stroke(); c.fillStyle = INK; c.beginPath(); c.arc(a, b + 2, 5, 0, 7); c.fill(); }
-      else { c.arc(a, b - 3, 10, 0.1 * Math.PI, 0.9 * Math.PI); c.stroke(); }
-      line(c, `M${a - 2} ${b - 14} L${a - 5} ${b - 32} M${a + 5} ${b - 13} L${a + 18} ${b - 28}`, 5);
-    }
+  const face = c => {
     cheek(c, X(476), Y(512), 12); cheek(c, X(638), Y(512), 12);
     line(c, T('M518 510 Q568 590 618 506'), 15); c.strokeStyle = '#ff9a3c'; c.lineWidth = 8; c.stroke(new Path2D(T('M518 510 Q568 590 618 506')));
   };
-  FRIENDS.push({ id: 'mummy', name: 'Mummy SmoochKiss', say: 'Mummy Smooch Kiss', by: 'Izzy', extra: true, kisses: true, pen: 0.7,
-    paint: { shoes: '#8fc6e8', arms: '#8fc6e8', hair: '#8a5a3c', edge: '#e0505a', tips: '#ffd630', teal: '#86cfae', green: '#8cc21e', orange: '#ff9a2b', purple: '#8468d8', pink: '#e08a88', stripe: '#3f5fc8', skin: '#ffe6d6', crown: '#ffd630' },
+  FRIENDS.push({ id: 'mummy', name: 'Mummy SmoochKiss', say: 'Mummy Smooch Kiss', by: 'Izzy', extra: true, open: true, kisses: true, pen: 0.7,
+    paint: { shoes: '#8fc6e8', arms: '#8fc6e8', hair: '#8a5a3c', edge: '#e0505a', tips: '#ffd630', teal: '#86cfae', green: '#8cc21e', orange: '#ff9a2b', purple: '#8468d8', pink: '#e08a88', stripe: '#3f5fc8', skin: '#ffe6d6', eyes: '#ffffff', crown: '#ffd630' },
     parts: [
       ['legs', T('M768 1772 L802 1764 L872 1892 L846 1920 Z') + ' ' + T('M858 1620 L890 1618 C912 1690 950 1738 1004 1785 L984 1812 C930 1762 885 1700 858 1620 Z'), { g: 'shoes' }],
       ['shoes', T('M848 1905 C850 1860 900 1808 950 1798 C988 1794 992 1830 966 1860 C950 1912 925 1962 890 1975 C860 1965 846 1935 848 1905 Z') + ' ' + T('M983 1800 C1000 1772 1060 1756 1086 1790 C1112 1820 1092 1872 1065 1887 C1030 1872 988 1845 983 1800 Z'), {}],
@@ -31,5 +24,6 @@
       ['crown', T('M476 372 L462 252 C424 246 414 194 450 182 C476 178 496 186 499 202 C506 174 546 174 556 202 C566 168 630 168 634 202 L646 322 L640 352 C580 340 530 350 476 372 Z'), { l: T('M499 202 L506 262 M556 202 L558 262 M560 300 L530 276 M560 300 L556 268 M560 300 L590 274') }],
       ['skin', T('M428 365 C414 470 468 562 545 602 C612 592 667 520 670 450 C666 400 640 362 610 352 C550 338 470 342 428 365 Z'), { face }],
       ['hair', T('M410 412 C446 346 530 320 622 338 L650 368 C560 352 480 364 430 420 Z'), { g: 'hair' }],
+      openEyes([[X(516), Y(462)], [X(592), Y(466)]], 11, 14, (c, x, y) => line(c, `M${x - 2} ${y - 15} L${x - 5} ${y - 33} M${x + 5} ${y - 14} L${x + 18} ${y - 29}`, 5)),
     ] });
 }

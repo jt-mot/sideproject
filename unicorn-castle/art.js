@@ -70,6 +70,15 @@ function eye(c, x, y, r, awake) {
   c.beginPath(); c.arc(x + r * 0.3, y + r * 0.3, r * 0.17, 0, 7); c.fill();
   c.lineWidth = 7; c.beginPath(); c.arc(x, y, r * 1.12, 1.15 * Math.PI, 1.85 * Math.PI); c.stroke();
 }
+// Open eyes for the friends drawn on paper: the coloured part is a real shape, this adds the edge, pupil and lashes
+const openEyes = (spots, rx, ry, lash) => ['eyes', spots.map(([x, y]) => oval(x, y, rx, ry)).join(' '), { bare: true, near: 7, face: c => {
+  for (const [x, y] of spots) {
+    c.strokeStyle = INK; c.lineWidth = rx * 0.4; c.beginPath(); c.ellipse(x, y, rx, ry, 0, 0, 7); c.stroke();
+    c.fillStyle = INK; c.beginPath(); c.ellipse(x, y + ry * 0.1, rx * 0.4, ry * 0.42, 0, 0, 7); c.fill();
+    c.fillStyle = '#fff'; c.beginPath(); c.arc(x - rx * 0.12, y - ry * 0.1, rx * 0.15, 0, 7); c.fill();
+    lash(c, x, y);
+  }
+} }];
 function cheek(c, x, y, r) { c.fillStyle = 'rgba(255,92,138,.3)'; c.beginPath(); c.ellipse(x, y, r, r * 0.68, 0, 0, 7); c.fill(); }
 function line(c, d, w = 7) { c.strokeStyle = INK; c.lineWidth = w; c.lineCap = 'round'; c.stroke(new Path2D(d)); }
 function girlFace(c, awake) {

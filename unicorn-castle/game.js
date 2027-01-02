@@ -103,6 +103,7 @@ function drawLines(c, f, awake, w = 9) {
     for (const s of q.subs) {
       c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(s);
       c.globalCompositeOperation = 'source-over';
+      if (q.o.bare) continue;
       c.strokeStyle = INK; c.lineWidth = w; c.lineJoin = c.lineCap = 'round'; c.stroke(s);
     }
     if (q.lines) { c.lineWidth = w * 0.65; c.stroke(q.lines); }
@@ -219,6 +220,8 @@ const I = {
   again: icon('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/>'),
   fill: icon('<path d="m4 12 8-8 8 8-7 7a2 2 0 0 1-3 0zM4.500 12h15M12 4 9.500 1.500"/><path d="M21 16c1 1.800 1.500 2.700 1.500 3.500a1.500 1.500 0 0 1-3 0c0-.8.5-1.700 1.500-3.500z" fill="currentColor"/>'),
   stick: icon('<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400 6.100 20.500l1.200-6.500L2.500 9.400l6.600-.9z"/>'),
+  closer: icon('<circle cx="10.500" cy="10.500" r="7"/><path d="m16 16 5.500 5.500M7.500 10.500h6M10.500 7.500v6"/>'),
+  whole: icon('<circle cx="10.500" cy="10.500" r="7"/><path d="m16 16 5.500 5.500M7.500 10.500h6"/>'),
   rub: icon('<path d="m3.500 15 10-10.500 7 6.500L12 20H8zM8.500 9.800l7 6.700M12 20h9"/>'),
 };
 $('back').innerHTML = I.castle; $('undo').innerHTML = I.undo; $('wipe').innerHTML = I.bin; $('again').innerHTML = I.again;
@@ -320,7 +323,8 @@ function party() {
 const K = 1.6, paint = $('paint'), lines = $('lines'), stuck = $('stuck');
 for (const c of [paint, lines, stuck]) { c.width = W * K; c.height = H * K; }
 const pc = paint.getContext('2d'), lc = lines.getContext('2d'), sc = stuck.getContext('2d');
-sc.scale(K, K); pc.scale(K, K); lc.scale(K, K);
+// what we are looking at: z = how many times bigger, x and y = the top left corner of the bit we can see
+let view = { z: 1, x: 0, y: 0 }, looking = false, moving = null;
 let cur = null, tool = 'brush', size = 1, colour = PAINTS[1], stroke = null, done = null, finished = new Set(), wasReady = false;
 
 const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['stick', I.stick, 'Stickers'], ['rub', I.rub, 'Rubber']];
@@ -375,52 +379,108 @@ function progress(quiet) {
   wasReady = ready;
   $('undo').disabled = !mine(f).ops.length;
 }
-function sparkleAt(x, y, n = 16) { const b = paint.getBoundingClientRect(); burst(b.left + x / W * b.width, b.top + y / H * b.height, n, 5); }
+function sparkleAt(x, y, n = 16) { const b = paint.getBoundingClientRect(); burst(b.left + (x - view.x) * view.z / W * b.width, b.top + (y - view.y) * view.z / H * b.height, n, 5); }
 function restick(extra) { sc.clearRect(0, 0, W, H); drawStickers(sc, mine(cur).ops); if (extra) drawPic(sc, extra.n, extra.x, extra.y, extra.s); }
 function repaint() {
   restick();
   pc.clearRect(0, 0, W, H); drawPaint(pc, cur, mine(cur).ops);
   done = new Uint8Array(cur.dots.length); mine(cur).ops.forEach(o => cover(o)); progress(true);
 }
+// ---------- looking closer ----------
+function fit(v) { const z = Math.max(1, Math.min(6, v.z)); return { z, x: Math.max(0, Math.min(W - W / z, v.x)), y: Math.max(0, Math.min(H - H / z, v.y)) }; }
+function showView(v) {          // draw everything again at this size, so it stays sharp
+  clearTimeout(moving); moving = null; view = fit(v); $('view').style.transition = $('view').style.transform = '';
+  for (const c of [pc, lc, sc]) c.setTransform(K * view.z, 0, 0, K * view.z, -view.x * K * view.z, -view.y * K * view.z);
+  lc.clearRect(0, 0, W, H); drawLines(lc, cur, mine(cur).awake); repaint(); lookMarks();
+}
+function peek(v) {              // quick preview while it moves
+  const k = v.z / view.z, b = $('glass').getBoundingClientRect();
+  $('view').style.transform = `translate(${(view.x - v.x) * v.z / W * b.width}px,${(view.y - v.y) * v.z / H * b.height}px) scale(${k})`;
+}
+function glide(v) {
+  v = fit(v); clearTimeout(moving); if (calm) return showView(v);
+  $('view').style.transition = 'transform .3s'; peek(v); moving = setTimeout(() => { if (cur) showView(v); }, 310);
+}
+function lookMarks() {
+  const b = $('look'), close = view.z > 1.01; b.innerHTML = close ? I.whole : I.closer; b.setAttribute('aria-label', close ? 'See the whole picture' : 'Look closer');
+  b.classList.toggle('in', close); b.classList.toggle('on', looking); b.setAttribute('aria-pressed', looking); $('glass').classList.toggle('looking', looking);
+}
+$('look').onclick = () => {
+  if (moving) return; endStroke(); sfx.pick(3);
+  if (view.z > 1.01) { looking = false; return glide({ z: 1, x: 0, y: 0 }); }
+  looking = !looking; lookMarks(); if (looking) speak('Tap the bit you want to see up close!');
+};
+// two fingers: pinch to look closer, slide to move about
+const touches = new Map(); let pinch = null, firstDown = 0, opsBefore = 0;
+const pair = () => { const [a, b] = [...touches.values()], r = $('glass').getBoundingClientRect(); return { d: Math.hypot(a[0] - b[0], a[1] - b[1]) || 1, x: ((a[0] + b[0]) / 2 - r.left) / r.width, y: ((a[1] + b[1]) / 2 - r.top) / r.height }; };
+function startPinch() {
+  if (stroke) { if (stroke.k !== 'stick') pc.restore(); stroke = null; }      // forget the dab made by the first finger
+  mine(cur).ops.length = Math.min(mine(cur).ops.length, opsBefore); save(); repaint();
+  finger = null; looking = false; lookMarks(); pinch = { ...pair(), to: view };
+}
+function movePinch() {
+  const n = pair(), g = pinch, z = Math.max(1, Math.min(6, view.z * n.d / g.d));
+  g.to = fit({ z, x: view.x + g.x * W / view.z - n.x * W / z, y: view.y + g.y * H / view.z - n.y * H / z }); peek(g.to);
+}
+
 function openStudio(f) {
   cur = prepare(f); finished = new Set(); wasReady = false; stroke = null;
   $('who').textContent = f.name.replace(/ the .*|^Fairy /, '');
   if (f.by) { const b = document.createElement('small'); b.textContent = `Drawn by ${f.by}`; $('who').append(b); } $('home').hidden = true; $('studio').hidden = false;
-  lc.clearRect(0, 0, W, H); drawLines(lc, f, mine(f).awake);
-  $('wake').textContent = mine(f).awake ? 'Ta-da!' : 'Wake up!';
-  fillSheet(); repaint(); marks(); greet(f);
+  looking = false; touches.clear(); pinch = null;
+  $('wake').textContent = mine(f).awake || f.open ? 'Ta-da!' : 'Wake up!';
+  fillSheet(); showView({ z: 1, x: 0, y: 0 }); marks(); greet(f);
 }
 function goHome() {
-  endStroke(); thumb(cur); save(); cur = null;
+  endStroke(); clearTimeout(moving); moving = null; thumb(cur); save(); cur = null;
   $('studio').hidden = $('hello').hidden = true; $('home').hidden = false; drawScene();
   if (awakeCount() === CASTLE.length && state.partied !== CASTLE.length) { state.partied = CASTLE.length; save(); party(); }
 }
 
-const spot = e => { const b = paint.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * W), Math.round((e.clientY - b.top) / b.height * H)]; };
+const spot = e => { const b = paint.getBoundingClientRect(); const n = v => Math.round(v * 10) / 10, m = view.z > 1.01 ? n : Math.round; return [m(view.x + (e.clientX - b.left) / b.width * W / view.z), m(view.y + (e.clientY - b.top) / b.height * H / view.z)]; };
+const fine = v => Math.round(v / view.z * 10) / 10;      // up close, brushes and stickers paint finer
+// little things like eyes are easier to hit than they look when we are up close
+function touchPart(x, y) {
+  if (view.z > 1.5) for (let i = cur.p.length - 1; i >= 0; i--) { const n = cur.p[i].o.near; if (!n) continue; lc0.lineWidth = n * 2; if (cur.p[i].subs.some(s => lc0.isPointInStroke(s, x, y))) return i; }
+  return partAt(lc0, cur, x, y);
+}
 let finger = null;
 function beginAt(x, y) {
-  if (tool === 'stick') { stroke = { k: 'stick', n: sticker, x, y, s: STICK[big], id: Date.now() }; restick(stroke); return true; }
+  if (tool === 'stick') { stroke = { k: 'stick', n: sticker, x, y, s: fine(STICK[big]), id: Date.now() }; restick(stroke); return true; }
   if (tool === 'rub' && !stroke) {
-    const hit = stuckOn(mine(cur).ops).findLast(o => Math.hypot(o.x - x, o.y - y) < Math.max(32, o.s * .45));
+    const hit = stuckOn(mine(cur).ops).findLast(o => Math.hypot(o.x - x, o.y - y) < Math.max(fine(32), o.s * .45));
     if (hit) { mine(cur).ops.push({ k: 'peel', id: hit.id }); restick(); finger = null; sfx.plop(); progress(); save(); return true; }
   }
-  const r = partAt(lc0, cur, x, y); if (r < 0) return false;
+  const r = touchPart(x, y); if (r < 0) return false;
   if (tool === 'fill') {
     const op = { k: 'fill', r, c: colour }; mine(cur).ops.push(op); drawOp(pc, cur, op); cover(op); sparkleAt(x, y, 10); sfx.plop(); finger = null; progress(); save(); return true;
   }
-  stroke = { k: tool, r, s: SIZES[tool === 'rub' ? 2 : size], p: [x, y] };
+  stroke = { k: tool, r, s: fine(SIZES[tool === 'rub' ? 2 : size]), p: [x, y] };
   if (tool === 'brush') stroke.c = colour;
   pc.save(); stencil(pc, cur, r); drawStroke(pc, stroke); cover(stroke);
   return true;
 }
 const lc0 = document.createElement('canvas').getContext('2d');
 paint.addEventListener('pointerdown', e => {
-  if (finger !== null || e.button) return;          // one finger at a time, so a resting palm does no harm
-  e.preventDefault(); finger = e.pointerId;
+  if (e.button) return;
+  e.preventDefault(); if (moving) return;
+  if (e.pointerType === 'touch') {
+    touches.set(e.pointerId, [e.clientX, e.clientY]);
+    if (touches.size === 1) { firstDown = e.timeStamp; opsBefore = mine(cur).ops.length; }
+    if (touches.size === 2 && !pinch && e.timeStamp - firstDown < 350) { try { paint.setPointerCapture(e.pointerId); } catch {} return startPinch(); }
+    if (touches.size > 1) return;                   // a palm resting later does no harm
+  }
+  if (finger !== null) return;
+  if (looking) {
+    const [x, y] = spot(e), z = (cur.pen || 1) < 1 && cur.open ? 4.5 : 2.5; looking = false; lookMarks(); sfx.pick(6);
+    return glide({ z, x: x - W / z / 2, y: y - H / z / 2 });
+  }
+  finger = e.pointerId;
   try { paint.setPointerCapture(finger); } catch {}
   beginAt(...spot(e));
 });
 paint.addEventListener('pointermove', e => {
+  if (touches.has(e.pointerId)) { touches.set(e.pointerId, [e.clientX, e.clientY]); if (pinch) { if (touches.size > 1) movePinch(); return; } }
   if (e.pointerId !== finger) return;
   const evs = e.getCoalescedEvents?.() || []; 
   for (const v of evs.length ? evs : [e]) {
@@ -429,7 +489,7 @@ paint.addEventListener('pointermove', e => {
     if (stroke?.k === 'stick') { stroke.x = Math.max(0, Math.min(W, x)); stroke.y = Math.max(0, Math.min(H, y)); restick(stroke); continue; }
     if (!stroke) return;
     const p = stroke.p, n = p.length;
-    if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) continue;
+    if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5 / view.z) continue;
     p.push(x, y); drawStroke(pc, stroke, n); cover(stroke, n);
   }
 });
@@ -438,8 +498,12 @@ function endStroke() {
   if (stroke.k === 'stick') { sparkleAt(stroke.x, stroke.y, 8); sfx.plop(); } else pc.restore();
   mine(cur).ops.push(stroke); stroke = null; progress(); save();
 }
-for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) paint.addEventListener(t, e => { if (e.pointerId === finger) endStroke(); });
-for (const t of ['touchstart', 'touchmove']) $('paper').addEventListener(t, e => e.preventDefault(), { passive: false });
+for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) paint.addEventListener(t, e => {
+  touches.delete(e.pointerId);
+  if (pinch) { if (touches.size === 1) { const v = pinch.to; showView(v.z < 1.15 ? { z: 1, x: 0, y: 0 } : v); } if (!touches.size) pinch = null; return; }
+  if (e.pointerId === finger) endStroke();
+});
+for (const t of ['touchstart', 'touchmove']) $('glass').addEventListener(t, e => e.preventDefault(), { passive: false });
 document.addEventListener('gesturestart', e => e.preventDefault());
 
 $('undo').onclick = () => { endStroke(); if (mine(cur).ops.pop()) { repaint(); save(); sfx.pick(0); } };
@@ -447,9 +511,9 @@ $('wipe').onclick = () => { if (mine(cur).ops.length) ask('Clear this picture an
 $('back').onclick = () => { sfx.pick(1); goHome(); };
 $('wake').onclick = () => {
   const m = mine(cur); m.awake = true; save();
-  portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('by').textContent = cur.by ? `Drawn by ${cur.by}` : ''; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
+  portrait(cur, 640, true, $('star')); $('hi').textContent = cur.open ? `Hooray for ${cur.name}!` : `${cur.name} is awake!`; $('by').textContent = cur.by ? `Drawn by ${cur.by}` : ''; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
   if (cur.kisses) sfx.kiss('big', 1); if (cur.meows || cur.kisses) { if (cur.meows) sfx.meow(1.15); setTimeout(sfx.tada, 750); } else sfx.tada();
-  speak(`${called(cur)} is awake!`, cur.meows || cur.kisses ? 2000 : 0);
+  speak(cur.open ? `Hooray for ${called(cur)}!` : `${called(cur)} is awake!`, cur.meows || cur.kisses ? 2000 : 0);
   for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
 };
 $('star').onclick = () => { if (cur?.meows) sfx.meow(1 + Math.random() * 0.3); if (cur?.kisses) sfx.kiss(); };
