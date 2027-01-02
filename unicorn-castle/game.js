@@ -143,24 +143,16 @@ const sfx = {
   ready: () => [0, 3, 5].forEach((n, i) => note(SCALE[n], i * 0.1, 0.4)),
   tada: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((h, i) => note(h, i * 0.13, 0.5, 'triangle', 0.2)),
 };
-// A cat's meow: a buzzy note that slides up then down, while the "mouth" opens (m - ee - ow)
-function meow(c, out, t, high = 1) {
-  const o = c.createOscillator(), wob = c.createOscillator(), wobAmt = c.createGain(), g = c.createGain(), len = 0.75;
-  o.type = 'sawtooth';
-  o.frequency.setValueAtTime(430 * high, t); o.frequency.linearRampToValueAtTime(690 * high, t + 0.2);
-  o.frequency.linearRampToValueAtTime(640 * high, t + 0.4); o.frequency.exponentialRampToValueAtTime(390 * high, t + len);
-  wob.frequency.value = 7; wobAmt.gain.value = 9; wob.connect(wobAmt).connect(o.frequency);
-  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.07); g.gain.linearRampToValueAtTime(0.75, t + 0.22);
-  g.gain.linearRampToValueAtTime(0.7, t + 0.45); g.gain.linearRampToValueAtTime(0.3, t + 0.64); g.gain.linearRampToValueAtTime(0.0001, t + len);
-  for (const [q, vol, shape] of [[4, 1, [450, 750, 1000, 600]], [7, 0.8, [1100, 2500, 1700, 950]]]) {
-    const f = c.createBiquadFilter(), v = c.createGain(); f.type = 'bandpass'; f.Q.value = q; v.gain.value = vol;
-    f.frequency.setValueAtTime(shape[0], t); f.frequency.linearRampToValueAtTime(shape[1], t + 0.2);
-    f.frequency.linearRampToValueAtTime(shape[2], t + 0.45); f.frequency.linearRampToValueAtTime(shape[3], t + len);
-    o.connect(f).connect(v).connect(g);
-  }
-  g.connect(out); for (const n of [o, wob]) { n.start(t); n.stop(t + len + 0.05); }
+// A real recorded meow (stored in meow.js). "speed" a little above 1 sounds more kittenish.
+let purr = null;
+function readyMeow() {
+  return purr ??= ac.decodeAudioData(Uint8Array.from(atob(MEOW), c => c.charCodeAt(0)).buffer);
 }
-sfx.meow = high => { if (state.mute) return; note(1, 0, 0.05, 'sine', 0.0002); try { meow(ac, ac.destination, ac.currentTime + 0.03, high); } catch {} };
+sfx.meow = (speed = 1.1) => {
+  if (state.mute) return;
+  note(1, 0, 0.05, 'sine', 0.0002);          // wakes the sound system up
+  if (ac) readyMeow().then(b => { const s = ac.createBufferSource(), g = ac.createGain(); s.buffer = b; s.playbackRate.value = speed; g.gain.value = 0.7; s.connect(g).connect(ac.destination); s.start(); }).catch(() => {});
+};
 
 // The speaking voice: the nicest British one this device has
 let talkTimer = 0;
@@ -428,7 +420,7 @@ $('wake').onclick = () => {
   speak(`${called(cur)} is awake!`, cur.meows ? 2000 : 0);
   for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
 };
-$('star').onclick = () => { if (cur?.meows) sfx.meow(0.95 + Math.random() * 0.3); };
+$('star').onclick = () => { if (cur?.meows) sfx.meow(1 + Math.random() * 0.3); };
 $('home2').onclick = () => { sfx.pick(5); goHome(); };
 
 // ---------- little question box ----------
