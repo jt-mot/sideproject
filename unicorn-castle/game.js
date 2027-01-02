@@ -426,7 +426,7 @@ function nextWord() {
   const [w, pic] = queue[0]; word = w; at = wrong = 0; busy = false;
   const friend = FRIENDS.find(f => f.id === pic);
   $('pic').replaceChildren(friend ? portrait(friend, 480, true) : picCanvas(pic, 480));
-  const others = shuffle([...'abcdefghiklmnoprstuwy'].filter(l => !w.includes(l))).slice(0, 2);
+  const others = shuffle([...'abcdefghiklmnoprstuwy'].filter(l => !w.includes(l))).slice(0, level.extra);
   $('tiles').replaceChildren(...shuffle([...w, ...others]).map(l => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => tryLetter(b); return b; }));
   slots(); sfx.pick(3); speak(w);
 }
