@@ -143,10 +143,45 @@ const sfx = {
   ready: () => [0, 3, 5].forEach((n, i) => note(SCALE[n], i * 0.1, 0.4)),
   tada: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((h, i) => note(h, i * 0.13, 0.5, 'triangle', 0.2)),
 };
-function speak(t) {
-  if (state.mute) return;
-  try { const u = new SpeechSynthesisUtterance(t); u.lang = 'en-GB'; u.pitch = 1.3; u.rate = 0.95; speechSynthesis.cancel(); speechSynthesis.speak(u); } catch {}
+// A cat's meow: a buzzy note that slides up then down, while the "mouth" opens (m - ee - ow)
+function meow(c, out, t, high = 1) {
+  const o = c.createOscillator(), wob = c.createOscillator(), wobAmt = c.createGain(), g = c.createGain(), len = 0.75;
+  o.type = 'sawtooth';
+  o.frequency.setValueAtTime(430 * high, t); o.frequency.linearRampToValueAtTime(690 * high, t + 0.2);
+  o.frequency.linearRampToValueAtTime(640 * high, t + 0.4); o.frequency.exponentialRampToValueAtTime(390 * high, t + len);
+  wob.frequency.value = 7; wobAmt.gain.value = 9; wob.connect(wobAmt).connect(o.frequency);
+  g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.25, t + 0.07); g.gain.linearRampToValueAtTime(0.75, t + 0.22);
+  g.gain.linearRampToValueAtTime(0.7, t + 0.45); g.gain.linearRampToValueAtTime(0.3, t + 0.64); g.gain.linearRampToValueAtTime(0.0001, t + len);
+  for (const [q, vol, shape] of [[4, 1, [450, 750, 1000, 600]], [7, 0.8, [1100, 2500, 1700, 950]]]) {
+    const f = c.createBiquadFilter(), v = c.createGain(); f.type = 'bandpass'; f.Q.value = q; v.gain.value = vol;
+    f.frequency.setValueAtTime(shape[0], t); f.frequency.linearRampToValueAtTime(shape[1], t + 0.2);
+    f.frequency.linearRampToValueAtTime(shape[2], t + 0.45); f.frequency.linearRampToValueAtTime(shape[3], t + len);
+    o.connect(f).connect(v).connect(g);
+  }
+  g.connect(out); for (const n of [o, wob]) { n.start(t); n.stop(t + len + 0.05); }
 }
+sfx.meow = high => { if (state.mute) return; note(1, 0, 0.05, 'sine', 0.0002); try { meow(ac, ac.destination, ac.currentTime + 0.03, high); } catch {} };
+
+// The speaking voice: the nicest British one this device has
+let talkTimer = 0;
+function bestVoice() {
+  const all = speechSynthesis.getVoices().filter(v => /^en[-_]GB/i.test(v.lang));
+  return all.find(v => /natural|premium|enhanced|siri/i.test(v.name)) || all.find(v => /serena|kate|stephanie|martha|sonia|libby|google uk english female/i.test(v.name)) || all.find(v => v.default) || null;
+}
+try { speechSynthesis.getVoices(); } catch {}
+function speak(t, wait = 0) {
+  clearTimeout(talkTimer);
+  if (state.mute) return;
+  try {
+    speechSynthesis.cancel();
+    const u = new SpeechSynthesisUtterance(wait ? ' ' : t); u.lang = 'en-GB'; u.rate = 0.9; u.pitch = 1;
+    const v = bestVoice(); if (v) u.voice = v;
+    if (wait) { u.volume = 0; talkTimer = setTimeout(() => speak(t), wait); }   // a silent word now lets iPads speak in a moment
+    speechSynthesis.speak(u);
+  } catch {}
+}
+const called = f => f.say || f.name;
+function greet(f) { if (f.meows) { sfx.meow(); speak(called(f), 850); } else speak(called(f)); }
 
 // ---------- sparkles ----------
 const fx = $('fx'), fc = fx.getContext('2d'); let bits = [], running = false;
@@ -248,10 +283,10 @@ const open = n >= DOOR_OPENS;
 const thumb = f => { f.thumb = portrait(f, 300, mine(f).awake).toDataURL(); };
 function openWindow(e) {
   if (e.target.closest?.('.gate')) return openDoor();
-  const g = e.target.closest?.('.win'); if (g) { sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
+  const g = e.target.closest?.('.win'); if (g) { if (!FRIENDS[g.dataset.i].meows) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
 $('scene').addEventListener('click', openWindow);
 $('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
-$('sound').onclick = () => { state.mute = !state.mute; try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
+$('sound').onclick = () => { state.mute = !state.mute; clearTimeout(talkTimer); try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
 
 function party() {
   sfx.tada(); speak('Hooray! Everyone is awake!');
@@ -329,7 +364,7 @@ function openStudio(f) {
   $('who').textContent = f.name.replace(/ the .*|^Fairy /, ''); $('home').hidden = true; $('studio').hidden = false;
   lc.clearRect(0, 0, W, H); drawLines(lc, f, mine(f).awake);
   $('wake').textContent = mine(f).awake ? 'Ta-da!' : 'Wake up!';
-  fillSheet(); repaint(); marks(); speak(f.name);
+  fillSheet(); repaint(); marks(); greet(f);
 }
 function goHome() {
   endStroke(); thumb(cur); save(); cur = null;
@@ -389,9 +424,11 @@ $('back').onclick = () => { sfx.pick(1); goHome(); };
 $('wake').onclick = () => {
   const m = mine(cur); m.awake = true; save();
   portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
-  sfx.tada(); speak(`${cur.name} is awake!`);
+  if (cur.meows) { sfx.meow(1.15); setTimeout(sfx.tada, 750); } else sfx.tada();
+  speak(`${called(cur)} is awake!`, cur.meows ? 2000 : 0);
   for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
 };
+$('star').onclick = () => { if (cur?.meows) sfx.meow(0.95 + Math.random() * 0.3); };
 $('home2').onclick = () => { sfx.pick(5); goHome(); };
 
 // ---------- little question box ----------
@@ -441,8 +478,8 @@ function tryLetter(b) {
   }
   b.classList.add('used'); sfx.pick(at); at++; wrong = 0; slots();
   if (at < word.length) return;
-  busy = true; sfx.part(); speak(word); const r = $('pic').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 36, 8);
-  queue.shift(); const l = level; setTimeout(() => { if (level === l && busy) nextWord(); }, 1500);
+  busy = true; const cat = queue[0][1] === 'poppy'; cat ? sfx.meow(1.1) : sfx.part(); speak(word, cat ? 800 : 0); const r = $('pic').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 36, 8);
+  queue.shift(); const l = level; setTimeout(() => { if (level === l && busy) nextWord(); }, cat ? 2000 : 1500);
 }
 function win() {
   const first = !state.prizes[level.id]; state.prizes[level.id] = true; save(); word = '';
