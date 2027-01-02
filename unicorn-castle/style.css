@@ -111,3 +111,21 @@ nav h2{flex:1;font-size:clamp(20px,4.5vw,30px);text-align:center}
   #studio nav{gap:5px}#studio nav .round{width:44px;height:44px}#studio h2{font-size:16px}
   #sizes{gap:5px}#sizes button{padding:0}#sizes svg{max-width:28px}
 }
+
+/* robot attack */
+#fight{position:fixed;inset:0;touch-action:none}
+#fight canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;cursor:crosshair}
+#ftop{position:absolute;left:16px;right:16px;top:12px;display:flex;gap:12px;align-items:center;pointer-events:none}
+#ftop button{pointer-events:auto}#ftop div{flex:1;max-width:520px;margin:0 auto}
+#ftop h2{font-size:clamp(22px,5vw,38px);text-align:center;margin-bottom:8px}
+#fbar{height:22px;border-radius:11px;background:#fff9;border:3px solid var(--ink);overflow:hidden;display:block}
+#fbar i{display:block;height:100%;width:0;background:linear-gradient(90deg,#ff5c9a,#ffd93c,#45b7f0);transition:width .25s}
+#fsay{position:absolute;left:50%;top:clamp(88px,15vh,130px);transform:translateX(-50%);background:var(--cream);border:4px solid var(--ink);border-radius:22px;padding:10px 20px;font-size:19px;text-align:center;width:max-content;max-width:min(88vw,440px);pointer-events:none}
+#fend{position:absolute;left:0;right:0;bottom:22px;display:grid;justify-items:center}
+#fend button{height:58px;border-radius:29px;background:var(--gold);font-size:24px;padding:3px 30px 0;box-shadow:0 5px 0 #d9930f}
+.fighting header,.fighting .corner,.fighting .rusty,.fighting .tap{display:none}
+.excl{animation:tap 1s ease-in-out infinite;transform-box:fill-box}
+@media(max-height:480px) and (min-width:600px){
+  #fsay{left:16px;top:84px;transform:none;max-width:190px;font-size:16px;padding:10px 12px}
+  #fend{justify-items:end;right:20px}#ftop h2{font-size:22px;margin-bottom:4px}#fbar{height:16px}#star{height:54vh}
+}

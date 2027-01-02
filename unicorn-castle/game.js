@@ -23,7 +23,8 @@ function load(d) {
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
 const mine = f => state.f[f.id] ??= { ops: [], awake: false };
-const awakeCount = () => FRIENDS.filter(f => state.f[f.id]?.awake).length;
+const CASTLE = FRIENDS.filter(f => !f.extra);   // the ones with a castle window (Rusty lives on the lawn)
+const awakeCount = () => CASTLE.filter(f => state.f[f.id]?.awake).length;
 
 // ---------- get the drawings ready ----------
 function prepare(f) {
@@ -110,14 +111,14 @@ function drawLines(c, f, awake, w = 9) {
 // op = {k:'stick', n:sticker name, x, y, s:size, id} and {k:'peel', id} when the rubber takes one off
 function stuckOn(ops) { const gone = new Set(ops.filter(o => o.k === 'peel').map(o => o.id)); return ops.filter(o => o.k === 'stick' && PICS[o.n] && !gone.has(o.id)); }
 function drawStickers(c, ops) { for (const o of stuckOn(ops)) drawPic(c, o.n, o.x, o.y, o.s); }
-function portrait(f, w, awake, out = document.createElement('canvas')) {
+function portrait(f, w, awake, out = document.createElement('canvas'), ops = mine(f).ops) {
   prepare(f); out.width = w; out.height = w * 1.25;
   const k = w / W, lay = document.createElement('canvas'); lay.width = w; lay.height = w * 1.25;
   const c = out.getContext('2d'), d = lay.getContext('2d');
   c.scale(k, k); d.scale(k, k);
-  drawPaint(c, f, mine(f).ops); drawLines(d, f, awake, w < 400 ? 13 : 9);
+  drawPaint(c, f, ops); drawLines(d, f, awake, w < 400 ? 13 : 9);
   c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0); c.restore();
-  drawStickers(c, mine(f).ops);
+  drawStickers(c, ops);
   return out;
 }
 
@@ -139,6 +140,8 @@ const sfx = {
   pick: i => note(SCALE[i % 8], 0, 0.22),
   plop: () => { note(330, 0, 0.14); note(660, 0.06, 0.2); },
   part: () => [0, 2, 4].forEach((n, i) => note(SCALE[n + 3], i * 0.07, 0.3)),
+  clank: () => { note(180, 0, 0.12, 'triangle', 0.25); note(1240, 0, 0.16, 'triangle', 0.07); note(1870, 0.01, 0.12, 'sine', 0.05); },
+  stomp: () => note(75, 0, 0.16, 'triangle', 0.22),
   no: () => note(196, 0, 0.18, 'triangle', 0.12),
   ready: () => [0, 3, 5].forEach((n, i) => note(SCALE[n], i * 0.1, 0.4)),
   tada: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((h, i) => note(h, i * 0.13, 0.5, 'triangle', 0.2)),
@@ -161,14 +164,14 @@ function bestVoice() {
   return all.find(v => /natural|premium|enhanced|siri/i.test(v.name)) || all.find(v => /serena|kate|stephanie|martha|sonia|libby|google uk english female/i.test(v.name)) || all.find(v => v.default) || null;
 }
 try { speechSynthesis.getVoices(); } catch {}
-function speak(t, wait = 0) {
+function speak(t, wait = 0, pitch = 1) {
   clearTimeout(talkTimer);
   if (state.mute) return;
   try {
     speechSynthesis.cancel();
-    const u = new SpeechSynthesisUtterance(wait ? ' ' : t); u.lang = 'en-GB'; u.rate = 0.9; u.pitch = 1;
+    const u = new SpeechSynthesisUtterance(wait ? ' ' : t); u.lang = 'en-GB'; u.rate = 0.9; u.pitch = pitch;
     const v = bestVoice(); if (v) u.voice = v;
-    if (wait) { u.volume = 0; talkTimer = setTimeout(() => speak(t), wait); }   // a silent word now lets iPads speak in a moment
+    if (wait) { u.volume = 0; talkTimer = setTimeout(() => speak(t, 0, pitch), wait); }   // a silent word now lets iPads speak in a moment
     speechSynthesis.speak(u);
   } catch {}
 }
@@ -232,7 +235,7 @@ const tree = (x, y, s, c = '#2fa77f') => `<g transform="translate(${x} ${y}) sca
 const cloud = (x, y, s, o) => `<path transform="translate(${x} ${y}) scale(${s})" opacity="${o}" fill="#fff" d="M-130 30C-165 30 -165 -18 -120 -20C-115 -62 -55 -72 -35 -40C-10 -85 60 -72 62 -22C105 -38 140 30 92 30z"/>`;
 
 function drawScene() {
-  const n = awakeCount(), all = n === FRIENDS.length, first = FRIENDS.findIndex(f => !mine(f).awake);
+  const n = awakeCount(), all = n === CASTLE.length, first = CASTLE.findIndex(f => !mine(f).awake);
   let s = `<circle cx="800" cy="330" r="120" fill="#fff1c4"/><circle cx="800" cy="330" r="190" fill="#fff1c4" opacity=".3"/>`;
   s += `<g fill="none" stroke-width="26" style="opacity:${all ? .9 : .12};transition:opacity 2s">${RAIN.map((c, i) => `<path stroke="${c}" d="M${-420 + i * 26} 1150A${920 - i * 26} ${900 - i * 26} 0 0 1 ${1420 - i * 26} 1150"/>`).join('')}</g>`;
   s += cloud(40, 330, 1, .75) + cloud(940, 190, .8, .7) + cloud(-420, 420, 1.3, .7) + cloud(1400, 480, 1.2, .7) + cloud(-250, 120, .8, .5) + cloud(1250, 120, .9, .5);
@@ -252,7 +255,7 @@ const open = n >= DOOR_OPENS;
   // bunting for the party
   if (all) s += Array.from({ length: 11 }, (_, i) => `<path fill="${RAIN[i % 6]}" d="M${296 + i * 38} ${452 - Math.abs(Math.sin(i * .9)) * 4}h32l-16 34z" stroke="#43204a" stroke-width="3"/>`).join('');
   // windows
-  FRIENDS.forEach((f, i) => {
+  CASTLE.forEach((f, i) => {
     const [X, Y, z = 1] = WINDOWS[i], x = 0, y = 0, a = mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
     s += `<g class="win" role="button" tabindex="0" data-i="${i}" transform="translate(${X} ${Y}) scale(${z})" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
     <path class="frame" d="${arch}" fill="${a ? '#ffe28c' : '#7b5d86'}" stroke="${a ? '#fff' : '#b8a8bd'}" stroke-width="13"/>
@@ -263,19 +266,26 @@ const open = n >= DOOR_OPENS;
   s += `<path fill="#2f9f86" d="M-1500 1300V1130Q-700 1080 0 1122T1000 1120T2500 1120V1300z"/><path fill="#ffe0b8" d="M428 1133h144q20 50 90 110h-324q70 -60 90 -110z"/>`;
   s += tree(-40, 1180, 1) + tree(1050, 1185, 1.05) + tree(-260, 1200, 1.3, '#26957a') + tree(1310, 1205, 1.3, '#26957a');
   for (let i = 0; i < 46; i++) { const x = -900 + i * 62, y = 1160 + (i * 37) % 62; if (x > 330 && x < 670) continue; s += `<path d="${flower(x, y, 13)}" class="mag${n > i % 8 ? ' on' : ''}" style="--g:#a9d6c8;--c:${['#ff7fb5', '#ffd630', '#fff'][i % 3]}"/><circle cx="${x}" cy="${y}" r="4" fill="#fff6c9"/>`; }
+  const rusty = FRIENDS.find(f => f.id === 'rusty');
+  s += `<g class="win rusty" role="button" tabindex="0" data-i="${FRIENDS.indexOf(rusty)}" aria-label="${state.robot ? 'Rusty the Robot' : 'Grumpy Rusty the Robot'}"><ellipse cx="668" cy="1226" rx="62" ry="10" fill="#43204a" opacity=".2"/><image class="bob" href="${rusty.thumb}" x="590" y="1034" width="156" height="195"/><rect class="frame" x="590" y="1034" width="156" height="195" rx="20" fill="transparent" stroke="none" stroke-width="6"/>
+  ${state.robot ? '' : `<g class="excl"><path d="M736 1040a30 30 0 1 1 22 28l-20 14z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M765 1022v22M765 1056v1" stroke="#e0283f" stroke-width="9" stroke-linecap="round"/></g>`}</g>`;
   if (n === 0) { const [x, y] = WINDOWS[first]; s += `<g class="tap" pointer-events="none"><g transform="translate(${x + 92} ${y + 165}) rotate(-12)" fill="#fff" stroke="#43204a" stroke-width="6" stroke-linejoin="round"><path d="M-13 12a13 13 0 0 1 26 0V58q8 -10 20 -4q8 -7 18 0q14 -4 18 10V92q0 34 -34 36H10q-16 -2 -26 -20L-38 76q-4 -16 12 -14l13 12z"/><path fill="none" stroke-linecap="round" d="M13 58V76M33 56V76M51 58V76"/></g></g>`; }
   $('scene').innerHTML = s;
-  $('count').innerHTML = FRIENDS.map((f, i) => `<svg viewBox="0 0 30 30" class="${i < n ? 'on' : ''}"><path d="${star(15, 15.5, 13, .5)}"/></svg>`).join('');
-  $('count').setAttribute('aria-label', `${n} of ${FRIENDS.length} friends awake`);
+  $('count').innerHTML = CASTLE.map((f, i) => `<svg viewBox="0 0 30 30" class="${i < n ? 'on' : ''}"><path d="${star(15, 15.5, 13, .5)}"/></svg>`).join('');
+  $('count').setAttribute('aria-label', `${n} of ${CASTLE.length} friends awake`);
   $('say').textContent = all ? 'Hooray! Everyone is awake and the castle is full of colour!' : n ? `${n === 1 ? 'One friend is' : n + ' friends are'} awake. Who shall we wake next?` : 'Everyone is fast asleep. Tap a friend and colour them in to wake them up!';
   if (open && !LEVELS.some(l => state.prizes[l.id])) $('say').textContent = (all ? 'Hooray, everyone is awake! ' : '') + 'The magic door is open. Tap it to play a spelling game!';
-  $('again').hidden = n === 0;
+  $('again').hidden = n === 0 && !state.robot; $('refight').hidden = !state.robot;
   $('sound').innerHTML = state.mute ? I.off : I.on;
 }
-const thumb = f => { f.thumb = portrait(f, 300, mine(f).awake).toDataURL(); };
+const thumb = f => {
+  const ops = mine(f).ops, robot = f.id === 'rusty';
+  f.thumb = portrait(f, 300, robot ? (state.robot ? true : 'grumpy') : mine(f).awake, undefined, robot && !ops.length ? rustyPaint(f, state.robot) : ops).toDataURL();
+};
 function openWindow(e) {
   if (e.target.closest?.('.gate')) return openDoor();
-  const g = e.target.closest?.('.win'); if (g) { if (!FRIENDS[g.dataset.i].meows) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
+  const g = e.target.closest?.('.win'); if (g && FRIENDS[g.dataset.i].id === 'rusty' && !state.robot) return startFight();
+  if (g) { if (!FRIENDS[g.dataset.i].meows) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
 $('scene').addEventListener('click', openWindow);
 $('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
 $('sound').onclick = () => { state.mute = !state.mute; clearTimeout(talkTimer); try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
@@ -361,7 +371,7 @@ function openStudio(f) {
 function goHome() {
   endStroke(); thumb(cur); save(); cur = null;
   $('studio').hidden = $('hello').hidden = true; $('home').hidden = false; drawScene();
-  if (awakeCount() === FRIENDS.length && state.partied !== FRIENDS.length) { state.partied = FRIENDS.length; save(); party(); }
+  if (awakeCount() === CASTLE.length && state.partied !== CASTLE.length) { state.partied = CASTLE.length; save(); party(); }
 }
 
 const spot = e => { const b = paint.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * W), Math.round((e.clientY - b.top) / b.height * H)]; };
@@ -422,6 +432,87 @@ $('wake').onclick = () => {
 };
 $('star').onclick = () => { if (cur?.meows) sfx.meow(1 + Math.random() * 0.3); };
 $('home2').onclick = () => { sfx.pick(5); goHome(); };
+
+// ---------- Rusty robot attack ----------
+const HITS = 12;              // paint splats needed to clean him
+const arena = $('arena'), ac2 = arena.getContext('2d');
+$('fback').innerHTML = I.castle; $('refight').innerHTML = icon('<path d="M13 2 5 13h6l-1 9 9-12h-6.500z"/>');
+let fight = null;
+const rustyMan = FRIENDS.find(f => f.id === 'rusty');
+function startFight() {
+  const ops = mine(rustyMan).ops, coat = ops.length ? ops : rustyPaint(rustyMan);
+  fight = { hits: 0, t: 0, balls: [], nuts: [], nextNut: 2.2, shake: 0, step: 0, won: 0, coat, pic: portrait(rustyMan, 640, 'grumpy', undefined, coat), last: performance.now() };
+  $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
+  $('fsay').textContent = 'Clank! Clank! I am rusty and grumpy! Splat me with paint!'; $('fsay').hidden = false;
+  sfx.clank(); speak('Clank! Clank! I am rusty and grumpy! Splat me with paint!', 0, 0.4);
+  requestAnimationFrame(fightTick);
+}
+function endFight() {
+  fight = null; $('fight').hidden = true; $('home').classList.remove('fighting'); thumb(rustyMan); drawScene();
+}
+// where Rusty is standing at this moment
+function rustyBox() {
+  const f = fight, w = innerWidth, h = innerHeight, tall = Math.min(h * .6, w * .85), wide = tall * .8;
+  const roam = Math.max(0, Math.min(w * .5 - wide * .42, wide * .6)), k = f.won ? f.stop : Math.sin(f.t * .75);
+  const hop = f.won ? Math.abs(Math.sin(f.won * 6)) * Math.max(0, 1.6 - f.won) * 50 : Math.abs(Math.sin(f.t * 4)) * 12;
+  return { x: w / 2 + roam * k - wide / 2, y: h * .97 - tall - hop - (f.won ? Math.min(70, h * .1) : 0), w: wide, h: tall, lean: f.won ? 0 : Math.sin(f.t * 4) * .045 + Math.sin(f.shake * 40) * f.shake * .3 };
+}
+function throwPaint(x, y) {
+  if (!fight || fight.won || fight.balls.length > 6) return;
+  fight.balls.push({ x0: innerWidth / 2, y0: innerHeight + 20, x, y, k: 0, c: RAIN[Math.random() * 6 | 0] }); sfx.pick(Math.random() * 8 | 0);
+}
+function land(b) {
+  const f = fight, nut = f.nuts.find(n => Math.hypot(n.x - b.x, n.y - b.y) < 62);
+  if (nut) { f.nuts.splice(f.nuts.indexOf(nut), 1); burst(nut.x, nut.y, 14, 6); sfx.part(); return; }
+  const r = rustyBox(), u = (b.x - r.x) / r.w, v = (b.y - r.y) / r.h;
+  burst(b.x, b.y, 7, 4, [b.c]);
+  if (u < .02 || u > .98 || v < 0 || v > 1) return;
+  const c = f.pic.getContext('2d');                       // the splat sticks to him
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'source-atop'; c.globalAlpha = .9; c.fillStyle = b.c;
+  c.fill(new Path2D(bumpy(u * 640, v * 800, 52, 48, 9, 1.55, Math.random() * 3))); c.restore();
+  f.shake = .35; f.hits++; sfx.clank(); $('fbar').firstChild.style.width = f.hits / HITS * 100 + '%';
+  if (f.hits === HITS / 2) { $('fsay').textContent = 'Ooh! That tickles!'; speak('Ooh! That tickles!', 0, 0.4); }
+  if (f.hits >= HITS) {
+    f.won = .001; f.stop = Math.sin(f.t * .75); f.nuts = []; f.balls = [];
+    f.pic = portrait(rustyMan, 640, true, undefined, mine(rustyMan).ops.length ? f.coat : rustyPaint(rustyMan, true));
+    const first = !state.robot; state.robot = true; save();
+    $('fsay').textContent = 'The rust is gone! I feel happy! Will you be my friend?'; sfx.tada(); speak('The rust is gone! I feel happy! Will you be my friend?', 1100, 0.5);
+    for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.2 + .2 * i), innerHeight * .4, 32, 9), i * 200);
+    $('fcolour').textContent = first || !mine(rustyMan).ops.length ? 'Colour Rusty in!' : 'Hooray for Rusty!'; $('fend').hidden = false;
+  }
+}
+function nutShape(c, x, y, r, a) {
+  c.save(); c.translate(x, y); c.rotate(a); c.beginPath();
+  for (let i = 0; i < 6; i++) c.lineTo(r * Math.cos(i * Math.PI / 3), r * Math.sin(i * Math.PI / 3));
+  c.closePath(); c.moveTo(r * .42, 0); c.arc(0, 0, r * .42, 0, 7); c.fillStyle = '#b9bccb'; c.fill('evenodd'); c.strokeStyle = INK; c.lineWidth = 4; c.lineJoin = 'round'; c.stroke(); c.restore();
+}
+function fightTick(now) {
+  const f = fight; if (!f) return;
+  const s = Math.min(.05, Math.max(0, (now - f.last) / 1000)); f.last = now; f.t += s; f.shake = Math.max(0, f.shake - s); if (f.won) f.won += s;
+  const d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, c = ac2;
+  if (arena.width !== Math.round(w * d) || arena.height !== Math.round(h * d)) { arena.width = Math.round(w * d); arena.height = Math.round(h * d); }
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const r = rustyBox();
+  if (!f.won) {
+    const step = Math.floor(f.t * 4 / Math.PI); if (step !== f.step) { f.step = step; sfx.stomp(); }
+    if ((f.nextNut -= s) < 0) { f.nextNut = 1.7; const tx = w * (.12 + Math.random() * .76); f.nuts.push({ x: r.x + r.w * .1, y: r.y + r.h * .5, vx: (tx - r.x) / 2.1, vy: -h * .42, a: 0 }); }
+  }
+  c.fillStyle = '#43204a33'; c.beginPath(); c.ellipse(r.x + r.w / 2, h * .97 - (f.won ? Math.min(70, h * .1) : 0), r.w * .36, 12, 0, 0, 7); c.fill();
+  c.save(); c.translate(r.x + r.w / 2, r.y + r.h); c.rotate(r.lean); c.drawImage(f.pic, -r.w / 2, -r.h, r.w, r.h); c.restore();
+  for (const n of f.nuts) { n.x += n.vx * s; n.y += n.vy * s; n.vy += h * .6 * s; n.a += 4 * s; nutShape(c, n.x, n.y, 25, n.a); }
+  f.nuts = f.nuts.filter(n => n.y < h + 40);              // missed ones just fall on the grass: nobody can lose
+  for (const b of [...f.balls]) {
+    b.k += s / .28; if (b.k >= 1) { f.balls.splice(f.balls.indexOf(b), 1); land(b); if (fight !== f || f.won) break; continue; }
+    const x = b.x0 + (b.x - b.x0) * b.k, y = b.y0 + (b.y - b.y0) * b.k - Math.sin(b.k * Math.PI) * 40, q = 24 - b.k * 8;
+    c.fillStyle = b.c; c.strokeStyle = INK; c.lineWidth = 3; c.beginPath(); c.arc(x, y, q, 0, 7); c.fill(); c.stroke();
+  }
+  requestAnimationFrame(fightTick);
+}
+arena.addEventListener('pointerdown', e => { e.preventDefault(); throwPaint(e.clientX, e.clientY); });
+addEventListener('keydown', e => { if (fight && !fight.won && e.key === ' ' && e.target.tagName !== 'BUTTON') { const r = rustyBox(); throwPaint(r.x + r.w * (.35 + Math.random() * .3), r.y + r.h * (.2 + Math.random() * .5)); } });
+$('fback').onclick = () => { sfx.pick(1); try { speechSynthesis.cancel(); } catch {} endFight(); };
+$('refight').onclick = () => startFight();
+$('fcolour').onclick = () => { const go = $('fcolour').textContent.startsWith('Colour'); endFight(); if (go) openStudio(rustyMan); };
 
 // ---------- little question box ----------
 let onYes = null;

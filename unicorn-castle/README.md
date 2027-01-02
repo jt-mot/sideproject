@@ -3,6 +3,7 @@
 A touch-screen colouring game. Open `index.html` in a browser to play.
 
 - `art.js` – the drawings of the princesses and unicorns, and their names
+- `rusty.js` – Rusty the Robot, traced from a paper drawing
 - `stickers.js` – the sticker drawings
 - `spelling.js` – the word lists for the spelling game
 - `meow.js` – the recorded kitten meow (from Scratch, by MIT; licence inside)
