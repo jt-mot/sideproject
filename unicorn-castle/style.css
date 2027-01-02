@@ -56,7 +56,7 @@ nav h2{flex:1;font-size:clamp(20px,4.5vw,30px);text-align:center}
 #pots .on{box-shadow:0 0 0 3px var(--cream),0 0 0 7px var(--ink);transform:scale(.88)}
 #tray{display:grid}#tray>*{grid-area:1/1}#tray>.off{visibility:hidden}
 #sheet{display:grid;gap:8px;align-content:center}
-#stickers{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px;justify-items:center}
+#stickers{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:4px;justify-items:center}
 #stickers button{width:100%;max-width:70px;aspect-ratio:1;padding:2px;border-radius:14px;background:#fbe3d3}
 #stickers canvas{width:100%;height:100%;display:block}
 #sizes{display:flex;gap:10px;justify-content:center}
@@ -131,4 +131,4 @@ nav h2{flex:1;font-size:clamp(20px,4.5vw,30px);text-align:center}
 }
 
 #who small{display:block;font:600 14px/1.3 Grandstander,sans-serif}#by:empty{display:none}
-.fighting .izzy{display:none}
+.catching .izzy image,.fighting .excl{display:none}

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unicorn castle</title>
-<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; a kitten too; colour each with a finger to wake them, add stickers and bring the castle's colours back. Splat a grumpy rusty robot with paint to make friends. A hand-drawn princess and robot join in. A bonus spelling game wins more stickers. Pink sunset, storybook castle, glitter and rainbow paint. A digital colouring book.">
+<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; a kitten too; colour each with a finger to wake them, add stickers and bring the castle's colours back. Splat a grumpy rusty robot with paint, or catch falling jewels. A hand-drawn princess and robot join in. A bonus spelling game wins more stickers. Pink sunset, storybook castle, glitter and rainbow paint. A digital colouring book.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -20,6 +20,7 @@
   <div class="corner">
     <button id="sound" class="round" aria-label="Sound on or off"></button>
     <button id="refight" class="round" aria-label="Play robot attack again" hidden></button>
+    <button id="recatch" class="round" aria-label="Play jewel rain again" hidden></button>
     <button id="again" class="round" aria-label="Start the whole game again" hidden></button>
   </div>
 </main>
@@ -40,9 +41,9 @@
   </section>
 </main>
 
-<section id="fight" hidden aria-label="Rusty robot attack">
+<section id="fight" hidden aria-label="Bonus game">
   <canvas id="arena"></canvas>
-  <div id="ftop"><button id="fback" class="round" aria-label="Back to the castle"></button><div><h2>Rusty robot attack!</h2><span id="fbar"><i></i></span></div></div>
+  <div id="ftop"><button id="fback" class="round" aria-label="Back to the castle"></button><div><h2 id="fname"></h2><span id="fbar"><i></i></span></div></div>
   <p id="fsay" aria-live="polite"></p>
   <div id="fend" hidden><button id="fcolour">Colour Rusty in!</button></div>
 </section>

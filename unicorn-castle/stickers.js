@@ -40,8 +40,13 @@ const PICS = {
   bell: [[oval(0, 34, 9, 9), '#d9930f'], ['M-40 30 C-26 18 -30 -32 0 -34 C30 -32 26 18 40 30 Z', '#ffc93c'], [oval(0, -38, 7, 7), '#ffc93c'], ['M-27 16 Q0 22 27 16', null]],
   ring: [[oval(0, 16, 32, 31), '#ffc93c'], [oval(0, 18, 21, 20), '#fff'], ['M-15 -44 L15 -44 L25 -31 L0 -6 L-25 -31 Z', '#5fe0d8'], ['M-25 -31 L25 -31 M-8 -31 L0 -6 L8 -31', null]],
 };
-// The sticker tray. The last three are won in the spelling game.
-const STICKERS = ['heart', 'star', 'flower', 'crown', 'bow', 'butterfly', 'rainbow', 'moon', 'cupcake', 'strawberry', 'paw', 'gem', 'cloud', 'wand', 'treasure', 'unicorn'];
+// Rusty and Isabella become stickers too, using their own drawings and colours
+for (const id of ['rusty', 'isabella']) {
+  const f = FRIENDS.find(f => f.id === id);
+  PICS[id] = { zoom: 0.1, x: 400, y: 500, pen: 1, layers: f.parts.map(([name, d, o]) => [d, f.paint[o.g || name]]), faces: f.parts.map(p => p[2].face).filter(Boolean) };
+}
+// The sticker tray. The last five are prizes: three for spelling, one from Rusty and one from Isabella.
+const STICKERS = ['heart', 'star', 'flower', 'crown', 'bow', 'butterfly', 'rainbow', 'moon', 'cupcake', 'strawberry', 'paw', 'gem', 'cloud', 'wand', 'treasure', 'unicorn', 'rusty', 'isabella'];
 
 function drawPic(c, name, x, y, size, grey) {
   const pic = PICS[name], list = pic.layers || pic, z = pic.zoom || 1;
@@ -51,11 +56,12 @@ function drawPic(c, name, x, y, size, grey) {
   const shapes = list.map(l => [new Path2D(l[0]), l[1], l[2]]);
   c.strokeStyle = '#fff'; c.lineWidth = 15 / z;
   for (const [p, fill] of shapes) if (fill) c.stroke(p);           // white sticker edge
-  c.strokeStyle = grey ? '#d9c6cf' : INK; c.lineWidth = 4 / z;
+  c.strokeStyle = grey ? '#d9c6cf' : INK; c.lineWidth = (pic.pen || 4) / z;
   for (const [p, fill, bare] of shapes) {
     if (fill) { c.fillStyle = grey ? '#d9c6cf' : fill; c.fill(p); }
     if (!bare) c.stroke(p);
   }
+  if (!grey) for (const face of pic.faces || []) face(c, true);
   c.restore();
 }
 function picCanvas(name, px, grey) { const c = document.createElement('canvas'); c.width = c.height = px; drawPic(c.getContext('2d'), name, px / 2, px / 2, px * 0.84, grey); return c; }

@@ -217,7 +217,7 @@ $('back').innerHTML = I.castle; $('undo').innerHTML = I.undo; $('wipe').innerHTM
 
 // ---------- the castle ----------
 // [x, y] of each friend's window, in the same order as FRIENDS
-const WINDOWS = [[317, 470], [503, 470], [70, 545], [750, 545], [317, 735], [503, 735], [70, 815], [750, 815], [432.5, 212, .75]];   // third number = size
+const WINDOWS = [[317, 470], [503, 470], [70, 545], [750, 545], [317, 735], [503, 735], [70, 815], [750, 815], [512, 212, .75], [353, 212, .75]];   // third number = size; the last one is Isabella's
 // castle pieces get their colour back one by one: mag(grey, colour, how many friends awake)
 const mag = (grey, col, n) => `class="mag${awakeCount() >= n ? ' on' : ''}" style="--g:${grey};--c:${col}"`;
 function roof(x, w, base, tip, col, n) {
@@ -244,7 +244,7 @@ function drawScene() {
   <path fill="#57b9a4" d="M-1500 1300V1010Q-1000 860 -500 990T300 990T900 980T1500 940T2500 1000V1300z"/>`;
   s += [-620, -480, -330, -190, 1180, 1330, 1470, 1650].map((x, i) => tree(x, 1040 + (i % 3) * 18, .8 + (i % 3) * .2, i % 2 ? '#3fae93' : '#2b9a83')).join('');
   // centre keep, then the two towers
-  s += wall(390, 185, 220, 255, '#ffd9e6', 1) + roof(365, 270, 197, 10, '#ff5c9a', 1);
+  s += wall(338, 185, 324, 255, '#ffd9e6', 1) + roof(312, 376, 197, 10, '#ff5c9a', 1);
   s += battle(290, 420, 440, 7, '#fff0e2', 2) + wall(290, 436, 420, 700, '#fff0e2', 2);
   s += wall(50, 520, 220, 620, '#ffd0c2', 3) + roof(25, 270, 526, 290, '#35b8b0', 4);
   s += wall(730, 520, 220, 620, '#ffd0c2', 5) + roof(705, 270, 526, 290, '#ff8f45', 6);
@@ -255,10 +255,11 @@ const open = n >= DOOR_OPENS;
     : `<path d="M428 1140V1066a72 72 0 0 1 144 0V1140z" fill="#a3949c"/><path d="M500 996V1140M464 1008V1140M536 1008V1140" stroke="#43204a" stroke-width="5" opacity=".4"/><path d="M484 1072v-14a16 16 0 0 1 32 0v14" fill="none" stroke="#43204a" stroke-width="8"/><rect x="474" y="1068" width="52" height="42" rx="9" fill="#ffc93c" stroke="#43204a" stroke-width="5"/>${Array.from({ length: DOOR_OPENS }, (_, i) => `<path d="${star(470 + i * 30, 1030, 12)}" fill="${i < n ? '#ffc93c' : '#fff6'}" stroke="#43204a" stroke-width="3"/>`).join('')}</g>`;
   // bunting for the party
   if (all) s += Array.from({ length: 11 }, (_, i) => `<path fill="${RAIN[i % 6]}" d="M${296 + i * 38} ${452 - Math.abs(Math.sin(i * .9)) * 4}h32l-16 34z" stroke="#43204a" stroke-width="3"/>`).join('');
-  // windows
-  CASTLE.forEach((f, i) => {
-    const [X, Y, z = 1] = WINDOWS[i], x = 0, y = 0, a = mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
-    s += `<g class="win" role="button" tabindex="0" data-i="${i}" transform="translate(${X} ${Y}) scale(${z})" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
+  // windows (Isabella is always awake)
+  const izzy = FRIENDS.find(f => f.id === 'isabella');
+  [...CASTLE, izzy].forEach((f, k) => {
+    const i = FRIENDS.indexOf(f), [X, Y, z = 1] = WINDOWS[k], x = 0, y = 0, a = f === izzy || mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
+    s += `<g class="win${f === izzy ? ' izzy' : ''}" role="button" tabindex="0" data-i="${i}" transform="translate(${X} ${Y}) scale(${z})" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
     <path class="frame" d="${arch}" fill="${a ? '#ffe28c' : '#7b5d86'}" stroke="${a ? '#fff' : '#b8a8bd'}" stroke-width="13"/>
     <g clip-path="url(#c${i})"><image class="${a ? 'bob' : ''}" style="animation-delay:-${i * .37}s" href="${f.thumb}" x="${x + 9}" y="${y + 20}" width="162" height="203"/></g>
     <rect class="sill" x="${x - 10}" y="${y + 219}" width="200" height="20" rx="8" fill="${a ? '#fff' : '#b8a8bd'}"/>${a ? '' : `<text class="zz" x="${x + 128}" y="${y + 52}" style="animation-delay:-${i * .7}s">z</text>`}</g>`;
@@ -267,8 +268,7 @@ const open = n >= DOOR_OPENS;
   s += `<path fill="#2f9f86" d="M-1500 1300V1130Q-700 1080 0 1122T1000 1120T2500 1120V1300z"/><path fill="#ffe0b8" d="M428 1133h144q20 50 90 110h-324q70 -60 90 -110z"/>`;
   s += tree(-40, 1180, 1) + tree(1050, 1185, 1.05) + tree(-260, 1200, 1.3, '#26957a') + tree(1310, 1205, 1.3, '#26957a');
   for (let i = 0; i < 46; i++) { const x = -900 + i * 62, y = 1160 + (i * 37) % 62; if (x > 330 && x < 670) continue; s += `<path d="${flower(x, y, 13)}" class="mag${n > i % 8 ? ' on' : ''}" style="--g:#a9d6c8;--c:${['#ff7fb5', '#ffd630', '#fff'][i % 3]}"/><circle cx="${x}" cy="${y}" r="4" fill="#fff6c9"/>`; }
-  const izzy = FRIENDS.find(f => f.id === 'isabella');
-  s += `<g class="win izzy" role="button" tabindex="0" data-i="${FRIENDS.indexOf(izzy)}" aria-label="${izzy.name}"><ellipse cx="352" cy="1229" rx="46" ry="9" fill="#43204a" opacity=".2"/><image class="bob" style="animation-delay:-1s" href="${izzy.thumb}" x="246" y="984" width="200" height="250"/><rect class="frame" x="286" y="984" width="120" height="250" rx="20" fill="transparent" stroke="none" stroke-width="6"/></g>`;
+  if (!state.jewels) s += `<g class="excl" pointer-events="none"><path d="M352 262a34 34 0 1 0 -24 32l24 12z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M304 246h26l11 13l-24 28l-24 -28z" fill="#5fe0d8" stroke="#43204a" stroke-width="4" stroke-linejoin="round"/><path d="M293 259h48" stroke="#43204a" stroke-width="3"/></g>`;
   const rusty = FRIENDS.find(f => f.id === 'rusty');
   s += `<g class="win rusty" role="button" tabindex="0" data-i="${FRIENDS.indexOf(rusty)}" aria-label="${state.robot ? 'Rusty the Robot' : 'Grumpy Rusty the Robot'}"><ellipse cx="668" cy="1226" rx="62" ry="10" fill="#43204a" opacity=".2"/><image class="bob" href="${rusty.thumb}" x="590" y="1034" width="156" height="195"/><rect class="frame" x="590" y="1034" width="156" height="195" rx="20" fill="transparent" stroke="none" stroke-width="6"/>
   ${state.robot ? '' : `<g class="excl"><path d="M736 1040a30 30 0 1 1 22 28l-20 14z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M765 1022v22M765 1056v1" stroke="#e0283f" stroke-width="9" stroke-linecap="round"/></g>`}</g>`;
@@ -276,18 +276,24 @@ const open = n >= DOOR_OPENS;
   $('scene').innerHTML = s;
   $('count').innerHTML = CASTLE.map((f, i) => `<svg viewBox="0 0 30 30" class="${i < n ? 'on' : ''}"><path d="${star(15, 15.5, 13, .5)}"/></svg>`).join('');
   $('count').setAttribute('aria-label', `${n} of ${CASTLE.length} friends awake`);
-  $('say').textContent = all ? 'Hooray! Everyone is awake and the castle is full of colour!' : n ? `${n === 1 ? 'One friend is' : n + ' friends are'} awake. Who shall we wake next?` : 'Everyone is fast asleep. Tap a friend and colour them in to wake them up!';
+  $('say').textContent = all ? 'Hooray! Everyone is awake and the castle is full of colour!' : n ? `${n === 1 ? 'One friend is' : n + ' friends are'} awake. Who shall we wake next?` : 'Everyone is fast asleep, except Princess Isabella! Tap a friend and colour them in to wake them up.';
   if (open && !LEVELS.some(l => state.prizes[l.id])) $('say').textContent = (all ? 'Hooray, everyone is awake! ' : '') + 'The magic door is open. Tap it to play a spelling game!';
-  $('again').hidden = n === 0 && !state.robot; $('refight').hidden = !state.robot;
+  $('again').hidden = n === 0 && !state.robot && !state.jewels; $('refight').hidden = !state.robot; $('recatch').hidden = !state.jewels;
   $('sound').innerHTML = state.mute ? I.off : I.on;
 }
+// Rusty and Isabella keep the colours of their paper drawings until someone starts painting them
+function coatOf(f, clean) {
+  const ops = mine(f).ops;
+  return f.extra && !ops.some(o => o.k === 'fill' || o.k === 'brush') ? [...ownPaint(f, clean), ...ops] : ops;
+}
 const thumb = f => {
-  const ops = mine(f).ops, robot = f.id === 'rusty';
-  f.thumb = portrait(f, 300, robot ? (state.robot ? true : 'grumpy') : f.extra || mine(f).awake, undefined, f.extra && !ops.length ? ownPaint(f, state.robot) : ops).toDataURL();
+  const robot = f.id === 'rusty';
+  f.thumb = portrait(f, 300, robot ? (state.robot ? true : 'grumpy') : f.extra || mine(f).awake, undefined, coatOf(f, state.robot)).toDataURL();
 };
 function openWindow(e) {
   if (e.target.closest?.('.gate')) return openDoor();
   const g = e.target.closest?.('.win'); if (g && FRIENDS[g.dataset.i].id === 'rusty' && !state.robot) return startFight();
+  if (g && FRIENDS[g.dataset.i].id === 'isabella' && !state.jewels) return startCatch();
   if (g) { if (!FRIENDS[g.dataset.i].meows) sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
 $('scene').addEventListener('click', openWindow);
 $('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
@@ -310,12 +316,12 @@ $('tools').innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" aria-label="${t[
 const potStyle = p => p === 'rainbow' ? `conic-gradient(${RAIN.join()},${RAIN[0]})` : p.startsWith('glit:') ? `radial-gradient(circle at 30% 30%,#fff 0 7%,#0000 9%),radial-gradient(circle at 68% 26%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 52% 55%,#fff 0 8%,#0000 10%),radial-gradient(circle at 26% 68%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 74% 70%,#fff 0 7%,#0000 9%),${p.slice(5)}` : p;
 $('pots').innerHTML = PAINTS.map((p, i) => `<button data-c="${i}" aria-label="${NAMES[i]}" style="background:${potStyle(p)}"></button>`).join('');
 const STICK = [30, 54, 90, 145, 220]; let sticker = 'heart', big = 2;   // sticker sizes
-const won = s => { const l = LEVELS.find(l => l.prize === s); return !l || state.prizes[l.id]; };
+const won = s => { const l = LEVELS.find(l => l.prize === s); if (s === 'rusty') return state.robot; if (s === 'isabella') return state.jewels; return !l || state.prizes[l.id]; };
 function fillSheet() {
-  $('stickers').replaceChildren(...STICKERS.map(s => { const b = document.createElement('button'); b.dataset.s = s; b.setAttribute('aria-label', won(s) ? s + ' sticker' : 'Prize sticker, win it in the spelling game'); b.append(picCanvas(s, 110, !won(s))); return b; }));
+  $('stickers').replaceChildren(...STICKERS.map(s => { const b = document.createElement('button'); b.dataset.s = s; b.setAttribute('aria-label', won(s) ? s + ' sticker' : 'Prize sticker, win it in a bonus game'); b.append(picCanvas(s, 110, !won(s))); return b; }));
   $('sizes').innerHTML = [8, 13, 19, 26, 34].map((w, i) => `<button data-b="${i}" aria-label="${['Teeny tiny', 'Tiny', 'Small', 'Medium', 'Big'][i]} stickers"><svg viewBox="-10 -10 20 20" width="${w}" height="${w}"><path fill="#43204a" d="${star(0, 0, 10, .55)}"/></svg></button>`).join('');
 }
-$('stickers').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (!won(b.dataset.s)) { speak('Win this sticker in the spelling game!'); return sfx.no(); } sticker = b.dataset.s; sfx.pick(5); marks(); };
+$('stickers').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (!won(b.dataset.s)) { speak('Win this sticker in a bonus game!'); return sfx.no(); } sticker = b.dataset.s; sfx.pick(5); marks(); };
 $('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; big = +b.dataset.b; sfx.pick(big); marks(); };
 function marks() {
   const st = tool === 'stick'; $('pots').classList.toggle('off', st); $('sheet').classList.toggle('off', !st);
@@ -444,15 +450,15 @@ $('fback').innerHTML = I.castle; $('refight').innerHTML = icon('<path d="M13 2 5
 let fight = null;
 const rustyMan = FRIENDS.find(f => f.id === 'rusty');
 function startFight() {
-  const ops = mine(rustyMan).ops, coat = ops.length ? ops : ownPaint(rustyMan);
+  const coat = coatOf(rustyMan);
   fight = { hits: 0, t: 0, balls: [], nuts: [], nextNut: 2.2, shake: 0, step: 0, won: 0, coat, pic: portrait(rustyMan, 640, 'grumpy', undefined, coat), last: performance.now() };
-  $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
+  $('fname').textContent = 'Rusty robot attack!'; $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
   $('fsay').textContent = 'Clank! Clank! I am rusty and grumpy! Splat me with paint!'; $('fsay').hidden = false;
   sfx.clank(); speak('Clank! Clank! I am rusty and grumpy! Splat me with paint!', 0, 0.4);
   requestAnimationFrame(fightTick);
 }
 function endFight() {
-  fight = null; $('fight').hidden = true; $('home').classList.remove('fighting'); thumb(rustyMan); drawScene();
+  fight = rain = null; $('fight').hidden = true; $('home').classList.remove('fighting', 'catching'); thumb(rustyMan); thumb(izzyGirl); drawScene();
 }
 // where Rusty is standing at this moment
 function rustyBox() {
@@ -478,7 +484,7 @@ function land(b) {
   if (f.hits === HITS / 2) { $('fsay').textContent = 'Ooh! That tickles!'; speak('Ooh! That tickles!', 0, 0.4); }
   if (f.hits >= HITS) {
     f.won = .001; f.stop = Math.sin(f.t * .75); f.nuts = []; f.balls = [];
-    f.pic = portrait(rustyMan, 640, true, undefined, mine(rustyMan).ops.length ? f.coat : ownPaint(rustyMan, true));
+    f.pic = portrait(rustyMan, 640, true, undefined, coatOf(rustyMan, true));
     const first = !state.robot; state.robot = true; save();
     $('fsay').textContent = 'The rust is gone! I feel happy! Will you be my friend?'; sfx.tada(); speak('The rust is gone! I feel happy! Will you be my friend?', 1100, 0.5);
     for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.2 + .2 * i), innerHeight * .4, 32, 9), i * 200);
@@ -512,11 +518,65 @@ function fightTick(now) {
   }
   requestAnimationFrame(fightTick);
 }
-arena.addEventListener('pointerdown', e => { e.preventDefault(); throwPaint(e.clientX, e.clientY); });
+arena.addEventListener('pointerdown', e => { e.preventDefault(); if (rain) { rain.to = e.clientX; try { arena.setPointerCapture(e.pointerId); } catch {} } else throwPaint(e.clientX, e.clientY); });
 addEventListener('keydown', e => { if (fight && !fight.won && e.key === ' ' && e.target.tagName !== 'BUTTON') { const r = rustyBox(); throwPaint(r.x + r.w * (.35 + Math.random() * .3), r.y + r.h * (.2 + Math.random() * .5)); } });
 $('fback').onclick = () => { sfx.pick(1); try { speechSynthesis.cancel(); } catch {} endFight(); };
 $('refight').onclick = () => startFight();
-$('fcolour').onclick = () => { const go = $('fcolour').textContent.startsWith('Colour'); endFight(); if (go) openStudio(rustyMan); };
+$('fcolour').onclick = () => { const go = $('fcolour').textContent.startsWith('Colour'), who = rain ? izzyGirl : rustyMan; endFight(); if (go) openStudio(who); };
+
+// ---------- Isabella's jewel rain ----------
+const CATCHES = 12;           // treasures needed to finish
+const izzyGirl = FRIENDS.find(f => f.id === 'isabella'), TREATS = ['gem', 'heart', 'star', 'crown', 'strawberry', 'flower', 'cupcake'];
+let rain = null, treats = null;
+$('recatch').innerHTML = icon('<path d="M6.500 4h11L22 9.500 12 21 2 9.500zM2 9.500h20M9 9.500 12 4l3 5.500L12 21z"/>');
+function startCatch() {
+  treats ??= TREATS.map(t => picCanvas(t, 150));
+  rain = { got: 0, t: 0, x: innerWidth / 2, to: innerWidth / 2, v: 0, drops: [], next: .6, lastX: .5, won: 0, pic: portrait(izzyGirl, 640, true, undefined, coatOf(izzyGirl)), last: performance.now() };
+  $('fname').textContent = "Isabella's jewel rain!"; $('home').classList.add('fighting', 'catching'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
+  $('fsay').textContent = 'Help me catch my jewels! Slide me along with your finger!'; sfx.part(); speak('Help me catch my jewels! Slide me along with your finger!', 0, 1.3);
+  requestAnimationFrame(rainTick);
+}
+function caught(d, top, tall) {
+  const g = rain; g.got++; sfx.pick(g.got); burst(d.x, d.y, 12, 5); $('fbar').firstChild.style.width = g.got / CATCHES * 100 + '%';
+  // each treasure decorates her dress
+  const c = g.pic.getContext('2d'), row = (g.got - 1) % 4, col = (g.got - 1) / 4 | 0;
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(treats[d.k], 640 * (.43 + (col - 1) * (.055 + row * .016)) - 24, 800 * (.36 + row * .088) - 24, 48, 48); c.restore();
+  if (g.got === CATCHES / 2) { $('fsay').textContent = 'Ooh, sparkly! Keep going!'; speak('Ooh, sparkly! Keep going!', 0, 1.3); }
+  if (g.got < CATCHES) return;
+  const first = !state.jewels; g.won = .001; g.drops = []; state.jewels = true; save();
+  const t = first ? 'You caught them all! You won a sticker of me!' : 'You caught them all! Thank you!';
+  $('fsay').textContent = t; sfx.tada(); speak(t, 1100, 1.3);
+  for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * (.15 + .17 * i), innerHeight * .4, 32, 9), i * 200);
+  $('fcolour').textContent = first || !mine(izzyGirl).ops.length ? 'Colour Isabella in!' : 'Hooray for Isabella!'; $('fend').hidden = false;
+}
+function rainTick(now) {
+  const g = rain; if (!g) return;
+  const s = Math.min(.05, Math.max(0, (now - g.last) / 1000)), d = Math.min(2, devicePixelRatio || 1), w = innerWidth, h = innerHeight, c = ac2;
+  g.last = now; g.t += s; if (g.won) g.won += s;
+  if (arena.width !== Math.round(w * d) || arena.height !== Math.round(h * d)) { arena.width = Math.round(w * d); arena.height = Math.round(h * d); }
+  c.setTransform(d, 0, 0, d, 0, 0); c.clearRect(0, 0, w, h);
+  const tall = Math.min(h * .46, w * .95), edge = tall * .22, old = g.x;
+  g.x += (Math.max(edge, Math.min(w - edge, g.won ? w / 2 : g.to)) - g.x) * Math.min(1, s * 9); g.v = (g.x - old) / (s || 1);
+  const run = Math.min(1, Math.abs(g.v) / 120), hop = g.won ? Math.abs(Math.sin(g.won * 6)) * Math.max(0, 1.8 - g.won) * 45 : Math.abs(Math.sin(g.t * 11)) * run * 14;
+  const foot = h * .97 - (g.won ? Math.min(78, h * .12) : 0), top = foot - tall - hop, size = Math.max(50, Math.min(78, h * .09));
+  if (!g.won && (g.next -= s) < 0) {
+    g.next = 1.05; g.lastX = Math.max(.1, Math.min(.9, g.lastX + (Math.random() - .5) * .9));   // never too far from the last one
+    g.drops.push({ x: w * g.lastX, y: -size, k: Math.random() * TREATS.length | 0, a: Math.random() * 6 });
+  }
+  c.fillStyle = '#43204a33'; c.beginPath(); c.ellipse(g.x, foot, tall * .2, 10, 0, 0, 7); c.fill();
+  c.save(); c.translate(g.x, top + tall); c.rotate(Math.max(-.16, Math.min(.16, g.v / 2600)) + Math.sin(g.t * 11) * run * .05 + (run < .1 ? Math.sin(g.t * 2.5) * .025 : 0));
+  c.drawImage(g.pic, -tall * .4, -tall, tall * .8, tall); c.restore();
+  for (const q of [...g.drops]) {
+    q.y += h * (q.y > top + tall * .75 ? .55 : .3) * s; q.a += s * 2;
+    c.save(); c.translate(q.x, q.y); c.rotate(Math.sin(q.a) * .25); c.drawImage(treats[q.k], -size / 2, -size / 2, size, size); c.restore();
+    if (q.y > top && q.y < top + tall * .8 && Math.abs(q.x - g.x) < tall * .24 + size * .4) { g.drops.splice(g.drops.indexOf(q), 1); caught(q, top, tall); if (rain !== g || g.won) break; }
+    else if (q.y > h + size) g.drops.splice(g.drops.indexOf(q), 1);   // missed ones just roll away: nobody can lose
+  }
+  requestAnimationFrame(rainTick);
+}
+arena.addEventListener('pointermove', e => { if (rain && (e.buttons || e.pointerType === 'mouse')) rain.to = e.clientX; });
+addEventListener('keydown', e => { if (rain && /^Arrow(Left|Right)$/.test(e.key)) rain.to = Math.max(0, Math.min(innerWidth, rain.to + (e.key === 'ArrowLeft' ? -1 : 1) * innerWidth * .09)); });
+$('recatch').onclick = () => startCatch();
 
 // ---------- little question box ----------
 let onYes = null;
