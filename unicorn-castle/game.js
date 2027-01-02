@@ -269,14 +269,14 @@ const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], 
 $('tools').innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" aria-label="${t[2]}">${t[1]}</button>`).join('');
 const potStyle = p => p === 'rainbow' ? `conic-gradient(${RAIN.join()},${RAIN[0]})` : p.startsWith('glit:') ? `radial-gradient(circle at 30% 30%,#fff 0 7%,#0000 9%),radial-gradient(circle at 68% 26%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 52% 55%,#fff 0 8%,#0000 10%),radial-gradient(circle at 26% 68%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 74% 70%,#fff 0 7%,#0000 9%),${p.slice(5)}` : p;
 $('pots').innerHTML = PAINTS.map((p, i) => `<button data-c="${i}" aria-label="${NAMES[i]}" style="background:${potStyle(p)}"></button>`).join('');
-const STICK = [90, 145, 220]; let sticker = 'heart', big = 1;   // sticker sizes
+const STICK = [30, 54, 90, 145, 220]; let sticker = 'heart', big = 2;   // sticker sizes
 const won = s => { const l = LEVELS.find(l => l.prize === s); return !l || state.prizes[l.id]; };
 function fillSheet() {
   $('stickers').replaceChildren(...STICKERS.map(s => { const b = document.createElement('button'); b.dataset.s = s; b.setAttribute('aria-label', won(s) ? s + ' sticker' : 'Prize sticker, win it in the spelling game'); b.append(picCanvas(s, 110, !won(s))); return b; }));
-  $('sizes').innerHTML = [14, 22, 32].map((w, i) => `<button data-b="${i}" aria-label="${['Small', 'Medium', 'Big'][i]} stickers"><svg viewBox="-10 -10 20 20" width="${w}" height="${w}"><path fill="#43204a" d="${star(0, 0, 10, .55)}"/></svg></button>`).join('');
+  $('sizes').innerHTML = [8, 13, 19, 26, 34].map((w, i) => `<button data-b="${i}" aria-label="${['Teeny tiny', 'Tiny', 'Small', 'Medium', 'Big'][i]} stickers"><svg viewBox="-10 -10 20 20" width="${w}" height="${w}"><path fill="#43204a" d="${star(0, 0, 10, .55)}"/></svg></button>`).join('');
 }
 $('stickers').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (!won(b.dataset.s)) { speak('Win this sticker in the spelling game!'); return sfx.no(); } sticker = b.dataset.s; sfx.pick(5); marks(); };
-$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; big = +b.dataset.b; sfx.pick(big * 2); marks(); };
+$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; big = +b.dataset.b; sfx.pick(big); marks(); };
 function marks() {
   const st = tool === 'stick'; $('pots').classList.toggle('off', st); $('sheet').classList.toggle('off', !st);
   for (const b of $('stickers').children) b.classList.toggle('on', b.dataset.s === sticker);
@@ -342,7 +342,7 @@ let finger = null;
 function beginAt(x, y) {
   if (tool === 'stick') { stroke = { k: 'stick', n: sticker, x, y, s: STICK[big], id: Date.now() }; restick(stroke); return true; }
   if (tool === 'rub' && !stroke) {
-    const hit = stuckOn(mine(cur).ops).findLast(o => Math.hypot(o.x - x, o.y - y) < o.s * .45);
+    const hit = stuckOn(mine(cur).ops).findLast(o => Math.hypot(o.x - x, o.y - y) < Math.max(32, o.s * .45));
     if (hit) { mine(cur).ops.push({ k: 'peel', id: hit.id }); restick(); finger = null; sfx.plop(); progress(); save(); return true; }
   }
   const r = partAt(lc0, cur, x, y); if (r < 0) return false;
