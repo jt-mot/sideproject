@@ -10,6 +10,12 @@ const PAINTS = [
   'glit:#ff5fa8', 'glit:#f7b52c', 'glit:#4fb4f5', 'glit:#a06bf0', 'rainbow',
 ];
 const NAMES = ['Red', 'Pink', 'Pale pink', 'Orange', 'Yellow', 'Light green', 'Green', 'Aqua', 'Sky blue', 'Dark blue', 'Lilac', 'Purple', 'Peach', 'Tan', 'Brown', 'Dark brown', 'White', 'Grey', 'Black', 'Pink glitter', 'Gold glitter', 'Blue glitter', 'Purple glitter', 'Rainbow'];
+// The sparkly tray. 'glit:' is one glittery colour; 'mix:' is several that blend into each other, with glitter on top
+const SPARKLES = [
+  ['glit:#e0204a', 'Ruby'], ['glit:#ff7a5c', 'Coral'], ['glit:#ff9526', 'Orange'], ['glit:#ffe14a', 'Lemon'], ['glit:#a4e03c', 'Lime'], ['glit:#12a05e', 'Emerald'], ['glit:#7fe6c0', 'Mint'], ['glit:#1fc4cf', 'Turquoise'],
+  ['glit:#2450d0', 'Sapphire'], ['glit:#cdb0ff', 'Lavender'], ['glit:#8a2a9e', 'Plum'], ['glit:#e8359c', 'Magenta'], ['glit:#eaa08c', 'Rose gold'], ['glit:#c3c8d8', 'Silver'], ['glit:#fff8fb', 'Pearl'], ['glit:#8a5230', 'Chocolate'],
+  ['glit:#2b2150', 'Midnight'], ['mix:#f2b01e,#fff0a0,#d98a1a', 'Treasure gold'], ['mix:#ff5fa8,#ffe3f1', 'Candy'], ['mix:#ff5c8a,#ff9a3c,#ffd93c', 'Sunset'], ['mix:#1fc4b8,#4f8df5,#a06bf0', 'Mermaid'], ['mix:#2b2150,#7a35b8,#e8359c,#2450d0', 'Galaxy'], ['mix:#ffb3de,#d9b8ff,#a8e4ff,#fff0b0', 'Unicorn'], ['mix:#ff4f6d,#ff9a3c,#ffe03c,#58cf7c,#3fb2f5,#a06bf0', 'Rainbow'],
+];
 const SIZES = [22, 46, 84];   // brush widths
 const NEEDED = 0.7;           // how much must be coloured before a friend can wake (0.7 = 70%)
 
@@ -129,31 +135,42 @@ function stencil(c, f, i) {
   for (let j = i + 1; j < f.p.length; j++) for (const q of f.p[j].not) c.clip(q, 'evenodd');
 }
 const rnd = (a, b) => { const s = Math.sin(a * 12.9898 + b * 78.233) * 43758.5453; return s - Math.floor(s); };
-function speck(c, x, y, k) {
-  const r = 2 + rnd(x, k) * 5;
-  c.fillStyle = rnd(y, k) > 0.35 ? '#ffffffdd' : '#fff3a8ee';
+const sparkly = p => /^(glit|mix):/.test(p || ''), tints = p => p.slice(p.indexOf(':') + 1).split(',');
+const pale = p => tints(p).every(h => [1, 3, 5].every(i => parseInt(h.slice(i, i + 2), 16) > 185));      // pale glitter needs coloured sparkles to show up
+function speck(c, x, y, k, size = 1, tinted) {
+  const r = (2 + rnd(x, k) * 5) * size, v = rnd(y, k);
+  c.fillStyle = tinted ? (v > 0.66 ? '#ffc93c' : v > 0.33 ? '#ff8fc4' : '#9fc8ff') : v > 0.35 ? '#ffffffdd' : '#fff3a8ee';
   c.beginPath(); c.moveTo(x, y - r * 1.6); c.lineTo(x + r * 0.5, y - r * 0.5); c.lineTo(x + r * 1.6, y); c.lineTo(x + r * 0.5, y + r * 0.5);
   c.lineTo(x, y + r * 1.6); c.lineTo(x - r * 0.5, y + r * 0.5); c.lineTo(x - r * 1.6, y); c.lineTo(x - r * 0.5, y - r * 0.5); c.fill();
 }
 const RAIN = ['#ff4f6d', '#ff9a3c', '#ffe03c', '#58cf7c', '#3fb2f5', '#a06bf0'];
-function rainFill(c) {
-  const g = c.createLinearGradient(0, 0, 640, 800);
-  for (let i = 0; i <= 18; i++) g.addColorStop(i / 18, RAIN[i % 6]);
+function blend(c, list) {
+  const g = c.createLinearGradient(0, 0, 640, 800), n = list.length * 3;
+  for (let i = 0; i <= n; i++) g.addColorStop(i / n, list[i % list.length]);
   return g;
+}
+const inkOf = (c, p) => p === 'rainbow' ? blend(c, RAIN) : p.startsWith('mix:') ? blend(c, tints(p)) : p.startsWith('glit:') ? p.slice(5) : p;
+// Brushed glitter sits on a fixed pattern, so going over it again keeps every sparkle
+function glitter(c, x1, y1, x2, y2, s, tinted) {
+  const step = Math.max(2.5, Math.min(16, s * 0.4)), r = s / 2, dx = x2 - x1, dy = y2 - y1, len = dx * dx + dy * dy || 1;
+  for (let gy = Math.floor((Math.min(y1, y2) - r) / step); gy * step <= Math.max(y1, y2) + r; gy++) for (let gx = Math.floor((Math.min(x1, x2) - r) / step); gx * step <= Math.max(x1, x2) + r; gx++) {
+    if (rnd(gx * 1.7, gy * 2.3) < 0.72) continue;
+    const x = (gx + rnd(gy, gx)) * step, y = (gy + rnd(gx + 3, gy)) * step, t = Math.max(0, Math.min(1, ((x - x1) * dx + (y - y1) * dy) / len));
+    if (Math.hypot(x - x1 - dx * t, y - y1 - dy * t) < r * 0.9) speck(c, x, y, 1, Math.min(1, s / 30), tinted);
+  }
 }
 // op = {k:'fill'|'brush'|'rub', r:part, c:paint, s:size, p:[x,y,x,y...]}
 function drawStroke(c, op, from = 0) {
-  const p = op.p, glit = op.c?.startsWith('glit:'), rain = op.k === 'brush' && op.c === 'rainbow';
+  const p = op.p, glit = sparkly(op.c), tinted = glit && pale(op.c), rain = op.k === 'brush' && op.c === 'rainbow';
   c.lineWidth = op.s; c.lineCap = c.lineJoin = 'round';
-  c.strokeStyle = op.k === 'rub' ? '#fff' : glit ? op.c.slice(5) : op.c;
+  c.strokeStyle = op.k === 'rub' ? '#fff' : rain ? '#fff' : inkOf(c, op.c);
   const start = Math.max(0, from - 2);
   for (let i = start; i < p.length; i += 2) {
     const a = Math.max(0, i - 2);
     if (i === start && from > 0) continue;
     if (rain) c.strokeStyle = `hsl(${(i * 3) % 360} 92% 66%)`;
     c.beginPath(); c.moveTo(p[a], p[a + 1]); c.lineTo(p[i], p[i + 1] + 0.01); c.stroke();
-    if (glit && op.k === 'brush') for (let k = 0; k < 2; k++)
-      speck(c, p[i] + (rnd(p[i] + k, p[i + 1]) - 0.5) * op.s * 0.85, p[i + 1] + (rnd(p[i + 1], p[i] + k) - 0.5) * op.s * 0.85, k);
+    if (glit && op.k === 'brush') glitter(c, p[a], p[a + 1], p[i], p[i + 1], op.s, tinted);
   }
 }
 function drawOp(c, f, op) {
@@ -162,10 +179,10 @@ function drawOp(c, f, op) {
   for (const i of list) {
     c.save(); stencil(c, f, i);
     if (op.k === 'fill') {
-      const glit = op.c.startsWith('glit:');
-      c.fillStyle = op.c === 'rainbow' ? rainFill(c) : glit ? op.c.slice(5) : op.c;
+      const glit = sparkly(op.c), tinted = glit && pale(op.c);
+      c.fillStyle = inkOf(c, op.c);
       c.fillRect(0, 0, W, H);
-      if (glit) for (const [x, y, r] of f.dots) if (r === i && rnd(x, y) > 0.72) speck(c, x + rnd(y, x) * 16 - 8, y + rnd(x + 3, y) * 16 - 8, 1);
+      if (glit) for (const [x, y, r] of f.dots) if (r === i && rnd(x, y) > 0.72) speck(c, x + rnd(y, x) * 16 - 8, y + rnd(x + 3, y) * 16 - 8, 1, 1, tinted);
     } else drawStroke(c, op);
     c.restore();
   }
@@ -300,6 +317,7 @@ const I = {
   stick: icon('<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400 6.100 20.500l1.200-6.500L2.500 9.400l6.600-.9z"/>'),
   closer: icon('<circle cx="10.500" cy="10.500" r="7"/><path d="m16 16 5.500 5.500M7.500 10.500h6M10.500 7.500v6"/>'),
   whole: icon('<circle cx="10.500" cy="10.500" r="7"/><path d="m16 16 5.500 5.500M7.500 10.500h6"/>'),
+  glitter: icon('<path d="M10 4.500q1.200 6.300 7.500 7.500-6.300 1.200-7.500 7.500-1.200-6.300-7.500-7.500 6.300-1.200 7.500-7.500zM19 2.500v5M16.500 5h5M19.500 17v4M17.500 19h4"/>'),
   rub: icon('<path d="m3.500 15 10-10.500 7 6.500L12 20H8zM8.500 9.800l7 6.700M12 20h9"/>'),
 };
 $('back').innerHTML = I.castle; $('undo').innerHTML = I.undo; $('wipe').innerHTML = I.bin; $('again').innerHTML = I.again;
@@ -405,10 +423,17 @@ const pc = paint.getContext('2d'), lc = lines.getContext('2d'), sc = stuck.getCo
 let view = { z: 1, x: 0, y: 0 }, looking = false, moving = null;
 let cur = null, tool = 'brush', size = 1, colour = PAINTS[1], stroke = null, done = null, finished = new Set(), wasReady = false;
 
-const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['stick', I.stick, 'Stickers'], ['rub', I.rub, 'Rubber']];
+const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['glitter', I.glitter, 'Sparkly colours'], ['stick', I.stick, 'Stickers'], ['rub', I.rub, 'Rubber']];
 $('tools').innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" aria-label="${t[2]}">${t[1]}</button>`).join('');
-const potStyle = p => p === 'rainbow' ? `conic-gradient(${RAIN.join()},${RAIN[0]})` : p.startsWith('glit:') ? `radial-gradient(circle at 30% 30%,#fff 0 7%,#0000 9%),radial-gradient(circle at 68% 26%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 52% 55%,#fff 0 8%,#0000 10%),radial-gradient(circle at 26% 68%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 74% 70%,#fff 0 7%,#0000 9%),${p.slice(5)}` : p;
-$('pots').innerHTML = PAINTS.map((p, i) => `<button data-c="${i}" aria-label="${NAMES[i]}" style="background:${potStyle(p)}"></button>`).join('');
+const potStyle = p => {
+  if (p === 'rainbow') return `conic-gradient(${RAIN.join()},${RAIN[0]})`; if (!sparkly(p)) return p;
+  const t = tints(p), [a, b] = pale(p) ? ['#ffc93c', '#ff8fc4'] : ['#fff', '#fff6b8'], dot = (x, y, c, r) => `radial-gradient(circle at ${x}% ${y}%,${c} 0 ${r}%,#0000 ${r + 2}%)`;
+  return [dot(30, 30, a, 7), dot(68, 26, b, 6), dot(52, 55, a, 8), dot(26, 68, b, 6), dot(74, 70, a, 7), t.length > 1 ? `linear-gradient(135deg,${t.join()})` : `linear-gradient(${t[0]},${t[0]})`].join();
+};
+let sparkles = false;         // which tray of paints is showing
+const tray = () => sparkles ? SPARKLES : PAINTS.map((p, i) => [p, NAMES[i]]);
+function fillPots() { $('pots').innerHTML = tray().map(([p, n], i) => `<button data-c="${i}" aria-label="${sparkles ? 'Sparkly ' + n.toLowerCase() : n}" style="background:${potStyle(p)}"></button>`).join(''); }
+fillPots();
 const STICK = [30, 54, 90, 145, 220]; let sticker = 'heart', big = 2;   // sticker sizes
 const won = s => { const l = LEVELS.find(l => l.prize === s); if (s === 'rusty') return state.robot; if (s === 'isabella') return state.jewels; if (s === 'mummy') return state.pongs; return !l || state.prizes[l.id]; };
 function fillSheet() {
@@ -422,11 +447,16 @@ function marks() {
   for (const b of $('stickers').children) b.classList.toggle('on', b.dataset.s === sticker);
   for (const b of $('sizes').children) b.classList.toggle('on', +b.dataset.b === big);
   const t = tool === 'brush' ? 's' + size : tool;
-  for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-pressed', b.dataset.t === t); }
-  for (const b of $('pots').children) { const on = PAINTS[b.dataset.c] === colour && tool !== 'rub'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  for (const b of $('tools').children) { const on = b.dataset.t === 'glitter' ? sparkles && !st : b.dataset.t === t; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
+  for (const b of $('pots').children) { const on = tray()[b.dataset.c][0] === colour && tool !== 'rub'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
 }
-$('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (/^s\d/.test(t)) { tool = 'brush'; size = +t[1]; } else tool = t; sfx.pick(2); marks(); };
-$('pots').onclick = e => { const b = e.target.closest('button'); if (!b) return; colour = PAINTS[b.dataset.c]; if (tool === 'rub') tool = 'brush'; sfx.pick(+b.dataset.c); marks(); };
+$('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t;
+  if (t === 'glitter') {      // swaps the paint tray; from stickers or the rubber it goes back to painting first
+    const away = tool === 'stick' || tool === 'rub'; if (away) tool = 'brush'; sparkles = away || !sparkles;
+    colour = tray()[sparkles ? 22 : 1][0]; fillPots(); sfx.ready(); return marks();
+  }
+  if (/^s\d/.test(t)) { tool = 'brush'; size = +t[1]; } else tool = t; sfx.pick(2); marks(); };
+$('pots').onclick = e => { const b = e.target.closest('button'); if (!b) return; colour = tray()[b.dataset.c][0]; if (tool === 'rub') tool = 'brush'; sfx.pick(+b.dataset.c); marks(); };
 
 // how much is coloured
 function cover(op, from = 0) {

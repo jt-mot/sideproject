@@ -147,3 +147,10 @@ nav h2{flex:1;font-size:clamp(20px,4.5vw,30px);text-align:center}
 #look{position:absolute;top:-4px;right:calc(-1*min(62px,(100cqw - min(100cqw,80cqh))/2 + 6px))}
 #look.on{background:var(--gold);animation:pulse .8s ease-in-out infinite}#look.in{background:var(--gold)}
 #glass.looking canvas{cursor:zoom-in}
+
+/* seven tools in the row */
+#tools{gap:6px}#tools [data-t=glitter]{background:linear-gradient(135deg,#ffc2e2,#d9c4ff,#b8ecff)}#tools [data-t=glitter].on{background:var(--gold)}
+#tools svg{max-width:86%}
+@media(min-aspect-ratio:1/1){#tools{gap:4px}}
+@media(min-aspect-ratio:1/1) and (max-width:1000px) and (min-height:600px){#tools{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-height:480px){#tools b{transform:scale(.72)}}
