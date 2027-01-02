@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unicorn castle</title>
-<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; colour each one in with a finger to wake them up, collect all eight and bring the castle's colours back. Pink sunset sky, storybook castle, big paint pots, glitter and rainbow paint. A digital colouring book or painting game.">
+<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; a kitten too; colour each with a finger to wake them, add stickers and bring the castle's colours back. A bonus spelling game behind the door wins more stickers. Pink sunset, storybook castle, glitter and rainbow paint. A digital colouring book.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -11,7 +11,7 @@
 <body>
 
 <main id="home">
-  <svg id="scene" viewBox="0 -25 1000 1265" preserveAspectRatio="xMidYMax meet" aria-label="The castle"></svg>
+  <svg id="scene" viewBox="0 -85 1000 1325" preserveAspectRatio="xMidYMax meet" aria-label="The castle"></svg>
   <header>
     <h1>Unicorn castle</h1>
     <p id="say">Everyone is fast asleep. Tap a friend and colour them in to wake them up!</p>
@@ -30,13 +30,29 @@
     <button id="undo" class="round" aria-label="Undo"></button>
     <button id="wipe" class="round" aria-label="Clear the picture"></button>
   </nav>
-  <div id="easel"><div id="paper"><canvas id="paint"></canvas><canvas id="lines"></canvas></div></div>
+  <div id="easel"><div id="paper"><canvas id="paint"></canvas><canvas id="lines"></canvas><canvas id="stuck"></canvas></div></div>
   <section id="kit">
     <div id="meter" role="progressbar" aria-label="Wake-up magic" aria-valuemin="0" aria-valuemax="100"><i></i><svg viewBox="0 0 40 40" aria-hidden="true"><path d="M20 3l5 11 12 1-9 8 3 12-11-6-11 6 3-12-9-8 12-1z"/></svg></div>
     <div id="tools"></div>
-    <div id="pots"></div>
+    <div id="tray"><div id="pots"></div><div id="sheet" class="off"><div id="stickers"></div><div id="sizes"></div></div></div>
     <button id="wake" disabled>Wake up!</button>
   </section>
+</main>
+
+<main id="quiz" hidden>
+  <nav>
+    <button id="qback" class="round" aria-label="Back to the castle"></button>
+    <h2 id="qtitle">Spelling treasure</h2>
+    <button id="hear" class="round" aria-label="Hear the word"></button>
+  </nav>
+  <div id="levels"></div>
+  <div id="play" hidden>
+    <div id="gems" role="img"></div>
+    <div id="pic"></div>
+    <div id="slots" aria-live="polite"></div>
+    <div id="tiles"></div>
+  </div>
+  <div id="won" hidden><h2>You won a new sticker!</h2><div id="prize"></div><p>Find it in the sticker tray when you colour.</p><button id="more">Play again</button></div>
 </main>
 
 <div id="hello" class="veil" hidden><div><canvas id="star" width="640" height="800"></canvas><h2 id="hi"></h2><button id="home2">Into the castle!</button></div></div>
@@ -44,6 +60,8 @@
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <script src="art.js"></script>
+<script src="stickers.js"></script>
+<script src="spelling.js"></script>
 <script src="game.js"></script>
 </body>
 </html>

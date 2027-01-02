@@ -16,10 +16,10 @@ const NEEDED = 0.7;           // how much must be coloured before a friend can w
 // ---------- saved game (kept on this device) ----------
 // state.f[friend] = {ops: every brush stroke, awake: true/false}
 const KEY = 'unicorn-castle-1';
-let state = { f: {}, mute: false, partied: false };
+let state = { f: {}, mute: false, partied: 0, prizes: {} };
 function load(d) {
   try { d = d && d.f ? d : JSON.parse(localStorage.getItem(KEY)); } catch { d = null; }
-  if (d && d.f) state = d;
+  if (d && d.f) state = { prizes: {}, ...d, partied: d.partied === true ? 8 : +d.partied || 0 };
 }
 function save() { try { localStorage.setItem(KEY, JSON.stringify(state)); } catch {} }
 const mine = f => state.f[f.id] ??= { ops: [], awake: false };
@@ -78,6 +78,7 @@ function drawStroke(c, op, from = 0) {
   }
 }
 function drawOp(c, f, op) {
+  if (op.k === 'stick' || op.k === 'peel') return;   // stickers sit on top, see drawStickers
   const list = op.k === 'fill' ? f.p.map((q, i) => i).filter(i => f.p[i].g === f.p[op.r].g) : [op.r];
   for (const i of list) {
     c.save(); stencil(c, f, i);
@@ -106,13 +107,17 @@ function drawLines(c, f, awake, w = 9) {
     if (q.o.face) q.o.face(c, awake);
   }
 }
+// op = {k:'stick', n:sticker name, x, y, s:size, id} and {k:'peel', id} when the rubber takes one off
+function stuckOn(ops) { const gone = new Set(ops.filter(o => o.k === 'peel').map(o => o.id)); return ops.filter(o => o.k === 'stick' && PICS[o.n] && !gone.has(o.id)); }
+function drawStickers(c, ops) { for (const o of stuckOn(ops)) drawPic(c, o.n, o.x, o.y, o.s); }
 function portrait(f, w, awake, out = document.createElement('canvas')) {
   prepare(f); out.width = w; out.height = w * 1.25;
   const k = w / W, lay = document.createElement('canvas'); lay.width = w; lay.height = w * 1.25;
   const c = out.getContext('2d'), d = lay.getContext('2d');
   c.scale(k, k); d.scale(k, k);
   drawPaint(c, f, mine(f).ops); drawLines(d, f, awake, w < 400 ? 13 : 9);
-  c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0);
+  c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.drawImage(lay, 0, 0); c.restore();
+  drawStickers(c, mine(f).ops);
   return out;
 }
 
@@ -134,6 +139,7 @@ const sfx = {
   pick: i => note(SCALE[i % 8], 0, 0.22),
   plop: () => { note(330, 0, 0.14); note(660, 0.06, 0.2); },
   part: () => [0, 2, 4].forEach((n, i) => note(SCALE[n + 3], i * 0.07, 0.3)),
+  no: () => note(196, 0, 0.18, 'triangle', 0.12),
   ready: () => [0, 3, 5].forEach((n, i) => note(SCALE[n], i * 0.1, 0.4)),
   tada: () => [523, 659, 784, 1047, 784, 1047, 1319].forEach((h, i) => note(h, i * 0.13, 0.5, 'triangle', 0.2)),
 };
@@ -173,13 +179,14 @@ const I = {
   off: icon('<path d="M4 9.500v5h4l5 4.500V5L8 9.500zM17 9.500l5 5M22 9.500l-5 5"/>'),
   again: icon('<path d="M20 12a8 8 0 1 1-2.500-5.800M20 3v4.500h-4.500"/>'),
   fill: icon('<path d="m4 12 8-8 8 8-7 7a2 2 0 0 1-3 0zM4.500 12h15M12 4 9.500 1.500"/><path d="M21 16c1 1.800 1.500 2.700 1.500 3.500a1.500 1.500 0 0 1-3 0c0-.8.5-1.700 1.500-3.500z" fill="currentColor"/>'),
+  stick: icon('<path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400 6.100 20.500l1.200-6.500L2.500 9.400l6.600-.9z"/>'),
   rub: icon('<path d="m3.500 15 10-10.500 7 6.500L12 20H8zM8.500 9.800l7 6.700M12 20h9"/>'),
 };
 $('back').innerHTML = I.castle; $('undo').innerHTML = I.undo; $('wipe').innerHTML = I.bin; $('again').innerHTML = I.again;
 
 // ---------- the castle ----------
 // [x, y] of each friend's window, in the same order as FRIENDS
-const WINDOWS = [[317, 470], [503, 470], [70, 545], [750, 545], [317, 735], [503, 735], [70, 815], [750, 815]];
+const WINDOWS = [[317, 470], [503, 470], [70, 545], [750, 545], [317, 735], [503, 735], [70, 815], [750, 815], [432.5, 212, .75]];   // third number = size
 // castle pieces get their colour back one by one: mag(grey, colour, how many friends awake)
 const mag = (grey, col, n) => `class="mag${awakeCount() >= n ? ' on' : ''}" style="--g:${grey};--c:${col}"`;
 function roof(x, w, base, tip, col, n) {
@@ -206,19 +213,21 @@ function drawScene() {
   <path fill="#57b9a4" d="M-1500 1300V1010Q-1000 860 -500 990T300 990T900 980T1500 940T2500 1000V1300z"/>`;
   s += [-620, -480, -330, -190, 1180, 1330, 1470, 1650].map((x, i) => tree(x, 1040 + (i % 3) * 18, .8 + (i % 3) * .2, i % 2 ? '#3fae93' : '#2b9a83')).join('');
   // centre keep, then the two towers
-  s += wall(390, 250, 220, 190, '#ffd9e6', 1) + roof(365, 270, 262, 75, '#ff5c9a', 1);
-  s += `<g class="mag${n >= 1 ? ' on' : ''}" style="--g:#8f8199;--c:#ffe38a"><path d="M468 400V335a32 32 0 0 1 64 0V400z"/></g>`;
+  s += wall(390, 185, 220, 255, '#ffd9e6', 1) + roof(365, 270, 197, 10, '#ff5c9a', 1);
   s += battle(290, 420, 440, 7, '#fff0e2', 2) + wall(290, 436, 420, 700, '#fff0e2', 2);
   s += wall(50, 520, 220, 620, '#ffd0c2', 3) + roof(25, 270, 526, 290, '#35b8b0', 4);
   s += wall(730, 520, 220, 620, '#ffd0c2', 5) + roof(705, 270, 526, 290, '#ff8f45', 6);
   // gate
-  s += `<path fill="#6b4a6e" d="M415 1140V1062a85 85 0 0 1 170 0V1140z"/><path ${mag('#a3949c', '#c9743f', 7)} d="M428 1140V1066a72 72 0 0 1 144 0V1140z"/><path d="M500 996V1140M464 1008V1140M536 1008V1140" stroke="#43204a" stroke-width="5" opacity=".4"/><circle cx="484" cy="1085" r="7" fill="#ffc93c"/><circle cx="516" cy="1085" r="7" fill="#ffc93c"/>`;
+const open = n >= DOOR_OPENS;
+  s += `<g class="gate" role="button" tabindex="0" aria-label="${open ? 'Magic door: spelling game' : 'Magic door, locked'}"><path class="frame" stroke="#6b4a6e" stroke-width="5" fill="#6b4a6e" d="M415 1140V1062a85 85 0 0 1 170 0V1140z"/>`;
+  s += open ? `<path d="M428 1140V1066a72 72 0 0 1 144 0V1140z" fill="#ffe28c"/><path d="M428 1140V1066q2 -38 24 -54V1122zM572 1140V1066q-2 -38 -24 -54V1122z" fill="#c9743f"/><g class="glow" font-family="Grandstander,sans-serif" font-weight="800" font-size="44" text-anchor="middle"><text x="474" y="1076" fill="#ff3b7f">a</text><text x="502" y="1092" fill="#1f8f88">b</text><text x="529" y="1076" fill="#7a3fc0">c</text></g></g>`
+    : `<path d="M428 1140V1066a72 72 0 0 1 144 0V1140z" fill="#a3949c"/><path d="M500 996V1140M464 1008V1140M536 1008V1140" stroke="#43204a" stroke-width="5" opacity=".4"/><path d="M484 1072v-14a16 16 0 0 1 32 0v14" fill="none" stroke="#43204a" stroke-width="8"/><rect x="474" y="1068" width="52" height="42" rx="9" fill="#ffc93c" stroke="#43204a" stroke-width="5"/>${Array.from({ length: DOOR_OPENS }, (_, i) => `<path d="${star(470 + i * 30, 1030, 12)}" fill="${i < n ? '#ffc93c' : '#fff6'}" stroke="#43204a" stroke-width="3"/>`).join('')}</g>`;
   // bunting for the party
   if (all) s += Array.from({ length: 11 }, (_, i) => `<path fill="${RAIN[i % 6]}" d="M${296 + i * 38} ${452 - Math.abs(Math.sin(i * .9)) * 4}h32l-16 34z" stroke="#43204a" stroke-width="3"/>`).join('');
   // windows
   FRIENDS.forEach((f, i) => {
-    const [x, y] = WINDOWS[i], a = mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
-    s += `<g class="win" role="button" tabindex="0" data-i="${i}" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
+    const [X, Y, z = 1] = WINDOWS[i], x = 0, y = 0, a = mine(f).awake, arch = `M${x} ${y + 225}V${y + 90}a90 90 0 0 1 180 0V${y + 225}z`;
+    s += `<g class="win" role="button" tabindex="0" data-i="${i}" transform="translate(${X} ${Y}) scale(${z})" aria-label="${f.name}, ${a ? 'awake' : 'asleep'}"><clipPath id="c${i}"><path d="M${x} ${y - 40}h180v265h-180z"/></clipPath>
     <path class="frame" d="${arch}" fill="${a ? '#ffe28c' : '#7b5d86'}" stroke="${a ? '#fff' : '#b8a8bd'}" stroke-width="13"/>
     <g clip-path="url(#c${i})"><image class="${a ? 'bob' : ''}" style="animation-delay:-${i * .37}s" href="${f.thumb}" x="${x + 9}" y="${y + 20}" width="162" height="203"/></g>
     <rect class="sill" x="${x - 10}" y="${y + 219}" width="200" height="20" rx="8" fill="${a ? '#fff' : '#b8a8bd'}"/>${a ? '' : `<text class="zz" x="${x + 128}" y="${y + 52}" style="animation-delay:-${i * .7}s">z</text>`}</g>`;
@@ -232,11 +241,14 @@ function drawScene() {
   $('count').innerHTML = FRIENDS.map((f, i) => `<svg viewBox="0 0 30 30" class="${i < n ? 'on' : ''}"><path d="${star(15, 15.5, 13, .5)}"/></svg>`).join('');
   $('count').setAttribute('aria-label', `${n} of ${FRIENDS.length} friends awake`);
   $('say').textContent = all ? 'Hooray! Everyone is awake and the castle is full of colour!' : n ? `${n === 1 ? 'One friend is' : n + ' friends are'} awake. Who shall we wake next?` : 'Everyone is fast asleep. Tap a friend and colour them in to wake them up!';
+  if (open && !LEVELS.some(l => state.prizes[l.id])) $('say').textContent = (all ? 'Hooray, everyone is awake! ' : '') + 'The magic door is open. Tap it to play a spelling game!';
   $('again').hidden = n === 0;
   $('sound').innerHTML = state.mute ? I.off : I.on;
 }
 const thumb = f => { f.thumb = portrait(f, 300, mine(f).awake).toDataURL(); };
-function openWindow(e) { const g = e.target.closest?.('.win'); if (g) { sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
+function openWindow(e) {
+  if (e.target.closest?.('.gate')) return openDoor();
+  const g = e.target.closest?.('.win'); if (g) { sfx.pick(+g.dataset.i); openStudio(FRIENDS[g.dataset.i]); } }
 $('scene').addEventListener('click', openWindow);
 $('scene').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openWindow(e); } });
 $('sound').onclick = () => { state.mute = !state.mute; try { speechSynthesis.cancel(); } catch {} $('sound').innerHTML = state.mute ? I.off : I.on; sfx.pick(4); save(); };
@@ -247,27 +259,39 @@ function party() {
 }
 
 // ---------- colouring room ----------
-const K = 1.6, paint = $('paint'), lines = $('lines');
-for (const c of [paint, lines]) { c.width = W * K; c.height = H * K; }
-const pc = paint.getContext('2d'), lc = lines.getContext('2d');
-pc.scale(K, K); lc.scale(K, K);
+const K = 1.6, paint = $('paint'), lines = $('lines'), stuck = $('stuck');
+for (const c of [paint, lines, stuck]) { c.width = W * K; c.height = H * K; }
+const pc = paint.getContext('2d'), lc = lines.getContext('2d'), sc = stuck.getContext('2d');
+sc.scale(K, K); pc.scale(K, K); lc.scale(K, K);
 let cur = null, tool = 'brush', size = 1, colour = PAINTS[1], stroke = null, done = null, finished = new Set(), wasReady = false;
 
-const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['rub', I.rub, 'Rubber']];
+const TOOLS = [['s0', '<b style="width:10px;height:10px"></b>', 'Small brush'], ['s1', '<b style="width:20px;height:20px"></b>', 'Medium brush'], ['s2', '<b style="width:32px;height:32px"></b>', 'Big brush'], ['fill', I.fill, 'Fill a whole part'], ['stick', I.stick, 'Stickers'], ['rub', I.rub, 'Rubber']];
 $('tools').innerHTML = TOOLS.map(t => `<button data-t="${t[0]}" aria-label="${t[2]}">${t[1]}</button>`).join('');
 const potStyle = p => p === 'rainbow' ? `conic-gradient(${RAIN.join()},${RAIN[0]})` : p.startsWith('glit:') ? `radial-gradient(circle at 30% 30%,#fff 0 7%,#0000 9%),radial-gradient(circle at 68% 26%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 52% 55%,#fff 0 8%,#0000 10%),radial-gradient(circle at 26% 68%,#fff6b8 0 6%,#0000 8%),radial-gradient(circle at 74% 70%,#fff 0 7%,#0000 9%),${p.slice(5)}` : p;
 $('pots').innerHTML = PAINTS.map((p, i) => `<button data-c="${i}" aria-label="${NAMES[i]}" style="background:${potStyle(p)}"></button>`).join('');
+const STICK = [90, 145, 220]; let sticker = 'heart', big = 1;   // sticker sizes
+const won = s => { const l = LEVELS.find(l => l.prize === s); return !l || state.prizes[l.id]; };
+function fillSheet() {
+  $('stickers').replaceChildren(...STICKERS.map(s => { const b = document.createElement('button'); b.dataset.s = s; b.setAttribute('aria-label', won(s) ? s + ' sticker' : 'Prize sticker, win it in the spelling game'); b.append(picCanvas(s, 110, !won(s))); return b; }));
+  $('sizes').innerHTML = [14, 22, 32].map((w, i) => `<button data-b="${i}" aria-label="${['Small', 'Medium', 'Big'][i]} stickers"><svg viewBox="-10 -10 20 20" width="${w}" height="${w}"><path fill="#43204a" d="${star(0, 0, 10, .55)}"/></svg></button>`).join('');
+}
+$('stickers').onclick = e => { const b = e.target.closest('button'); if (!b) return; if (!won(b.dataset.s)) { speak('Win this sticker in the spelling game!'); return sfx.no(); } sticker = b.dataset.s; sfx.pick(5); marks(); };
+$('sizes').onclick = e => { const b = e.target.closest('button'); if (!b) return; big = +b.dataset.b; sfx.pick(big * 2); marks(); };
 function marks() {
+  const st = tool === 'stick'; $('pots').classList.toggle('off', st); $('sheet').classList.toggle('off', !st);
+  for (const b of $('stickers').children) b.classList.toggle('on', b.dataset.s === sticker);
+  for (const b of $('sizes').children) b.classList.toggle('on', +b.dataset.b === big);
   const t = tool === 'brush' ? 's' + size : tool;
   for (const b of $('tools').children) { b.classList.toggle('on', b.dataset.t === t); b.setAttribute('aria-pressed', b.dataset.t === t); }
   for (const b of $('pots').children) { const on = PAINTS[b.dataset.c] === colour && tool !== 'rub'; b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); }
 }
-$('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (t[0] === 's') { tool = 'brush'; size = +t[1]; } else tool = t; sfx.pick(2); marks(); };
+$('tools').onclick = e => { const b = e.target.closest('button'); if (!b) return; const t = b.dataset.t; if (/^s\d/.test(t)) { tool = 'brush'; size = +t[1]; } else tool = t; sfx.pick(2); marks(); };
 $('pots').onclick = e => { const b = e.target.closest('button'); if (!b) return; colour = PAINTS[b.dataset.c]; if (tool === 'rub') tool = 'brush'; sfx.pick(+b.dataset.c); marks(); };
 
 // how much is coloured
 function cover(op, from = 0) {
   const f = cur, D = f.dots;
+  if (op.k === 'stick' || op.k === 'peel') return;
   if (op.k === 'fill') { const g = f.p[op.r].g; D.forEach((d, i) => { if (f.p[d[2]].g === g) done[i] = 1; }); return; }
   const r2 = (op.s / 2 + 5) ** 2, v = op.k === 'rub' ? 0 : 1;
   for (let k = from; k < op.p.length; k += 2) {
@@ -294,7 +318,9 @@ function progress(quiet) {
   $('undo').disabled = !mine(f).ops.length;
 }
 function sparkleAt(x, y, n = 16) { const b = paint.getBoundingClientRect(); burst(b.left + x / W * b.width, b.top + y / H * b.height, n, 5); }
+function restick(extra) { sc.clearRect(0, 0, W, H); drawStickers(sc, mine(cur).ops); if (extra) drawPic(sc, extra.n, extra.x, extra.y, extra.s); }
 function repaint() {
+  restick();
   pc.clearRect(0, 0, W, H); drawPaint(pc, cur, mine(cur).ops);
   done = new Uint8Array(cur.dots.length); mine(cur).ops.forEach(o => cover(o)); progress(true);
 }
@@ -303,17 +329,22 @@ function openStudio(f) {
   $('who').textContent = f.name.replace(/ the .*|^Fairy /, ''); $('home').hidden = true; $('studio').hidden = false;
   lc.clearRect(0, 0, W, H); drawLines(lc, f, mine(f).awake);
   $('wake').textContent = mine(f).awake ? 'Ta-da!' : 'Wake up!';
-  repaint(); marks(); speak(f.name);
+  fillSheet(); repaint(); marks(); speak(f.name);
 }
 function goHome() {
   endStroke(); thumb(cur); save(); cur = null;
   $('studio').hidden = $('hello').hidden = true; $('home').hidden = false; drawScene();
-  if (awakeCount() === FRIENDS.length && !state.partied) { state.partied = true; save(); party(); }
+  if (awakeCount() === FRIENDS.length && state.partied !== FRIENDS.length) { state.partied = FRIENDS.length; save(); party(); }
 }
 
 const spot = e => { const b = paint.getBoundingClientRect(); return [Math.round((e.clientX - b.left) / b.width * W), Math.round((e.clientY - b.top) / b.height * H)]; };
 let finger = null;
 function beginAt(x, y) {
+  if (tool === 'stick') { stroke = { k: 'stick', n: sticker, x, y, s: STICK[big], id: Date.now() }; restick(stroke); return true; }
+  if (tool === 'rub' && !stroke) {
+    const hit = stuckOn(mine(cur).ops).findLast(o => Math.hypot(o.x - x, o.y - y) < o.s * .45);
+    if (hit) { mine(cur).ops.push({ k: 'peel', id: hit.id }); restick(); finger = null; sfx.plop(); progress(); save(); return true; }
+  }
   const r = partAt(lc0, cur, x, y); if (r < 0) return false;
   if (tool === 'fill') {
     const op = { k: 'fill', r, c: colour }; mine(cur).ops.push(op); drawOp(pc, cur, op); cover(op); sparkleAt(x, y, 10); sfx.plop(); finger = null; progress(); save(); return true;
@@ -336,6 +367,8 @@ paint.addEventListener('pointermove', e => {
   for (const v of evs.length ? evs : [e]) {
     const [x, y] = spot(v);
     if (!stroke) { if (tool === 'fill' || !beginAt(x, y)) continue; }
+    if (stroke?.k === 'stick') { stroke.x = Math.max(0, Math.min(W, x)); stroke.y = Math.max(0, Math.min(H, y)); restick(stroke); continue; }
+    if (!stroke) return;
     const p = stroke.p, n = p.length;
     if (Math.hypot(x - p[n - 2], y - p[n - 1]) < 5) continue;
     p.push(x, y); drawStroke(pc, stroke, n); cover(stroke, n);
@@ -343,7 +376,8 @@ paint.addEventListener('pointermove', e => {
 });
 function endStroke() {
   finger = null; if (!stroke) return;
-  pc.restore(); mine(cur).ops.push(stroke); stroke = null; progress(); save();
+  if (stroke.k === 'stick') { sparkleAt(stroke.x, stroke.y, 8); sfx.plop(); } else pc.restore();
+  mine(cur).ops.push(stroke); stroke = null; progress(); save();
 }
 for (const t of ['pointerup', 'pointercancel', 'lostpointercapture']) paint.addEventListener(t, e => { if (e.pointerId === finger) endStroke(); });
 for (const t of ['touchstart', 'touchmove']) $('paper').addEventListener(t, e => e.preventDefault(), { passive: false });
@@ -365,7 +399,61 @@ let onYes = null;
 function ask(q, yes) { $('q').textContent = q; onYes = yes; $('ask').hidden = false; $('no').focus({ preventScroll: true }); }
 $('yes').onclick = () => { $('ask').hidden = true; onYes?.(); };
 $('no').onclick = () => { $('ask').hidden = true; };
-$('again').onclick = () => ask('Put everyone back to sleep and play from the beginning?', () => { state = { f: {}, mute: state.mute, partied: false }; save(); FRIENDS.forEach(thumb); drawScene(); });
+$('again').onclick = () => ask('Put everyone back to sleep and play from the beginning?', () => { state = { f: {}, mute: state.mute, partied: 0, prizes: {} }; save(); FRIENDS.forEach(thumb); drawScene(); });
+
+// ---------- spelling game (words are in spelling.js) ----------
+$('qback').innerHTML = I.castle; $('hear').innerHTML = I.on;
+let level = null, queue = [], word = '', at = 0, wrong = 0, busy = false;
+const shuffle = a => { a = [...a]; for (let i = a.length - 1; i > 0; i--) { const j = Math.random() * (i + 1) | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const show = id => { for (const k of ['levels', 'play', 'won']) $(k).hidden = k !== id; $('hear').style.visibility = id === 'play' ? '' : 'hidden'; };
+function openDoor() {
+  const left = DOOR_OPENS - awakeCount();
+  if (left > 0) { const t = `Wake ${left} more ${left === 1 ? 'friend' : 'friends'} to open the magic door!`; $('say').textContent = t; speak(t); return sfx.no(); }
+  $('home').hidden = true; $('quiz').hidden = false; sfx.part(); pickLevel(); speak('Spelling treasure!');
+}
+function pickLevel() {
+  level = null; word = ''; $('qtitle').textContent = 'Spelling treasure'; show('levels');
+  $('levels').replaceChildren(...LEVELS.map(l => {
+    const b = document.createElement('button'), got = state.prizes[l.id];
+    b.append(picCanvas(l.prize, 220, !got)); b.insertAdjacentHTML('beforeend', `<b>${l.name}</b><small>${got ? 'Sticker won!' : 'Win a sticker'}</small>`);
+    b.onclick = () => { level = l; queue = shuffle(l.words).slice(0, ROUND); $('qtitle').textContent = l.name; show('play'); nextWord(); }; return b;
+  }));
+}
+function nextWord() {
+  const done = ROUND - queue.length; $('gems').replaceChildren(...Array.from({ length: ROUND }, (_, i) => picCanvas('gem', 80, i >= done)));
+  $('gems').setAttribute('aria-label', `${done} of ${ROUND} words spelled`);
+  if (!queue.length) return win();
+  const [w, pic] = queue[0]; word = w; at = wrong = 0; busy = false;
+  const friend = FRIENDS.find(f => f.id === pic);
+  $('pic').replaceChildren(friend ? portrait(friend, 480, true) : picCanvas(pic, 480));
+  const others = shuffle([...'abcdefghiklmnoprstuwy'].filter(l => !w.includes(l))).slice(0, 2);
+  $('tiles').replaceChildren(...shuffle([...w, ...others]).map(l => { const b = document.createElement('button'); b.textContent = l; b.onclick = () => tryLetter(b); return b; }));
+  slots(); sfx.pick(3); speak(w);
+}
+function slots() { $('slots').innerHTML = [...word].map((l, i) => `<span class="${i < at ? 'ok' : i === at ? 'next' : ''}">${i < at ? l : ''}</span>`).join(''); }
+function tryLetter(b) {
+  if (busy || b.classList.contains('used')) return;
+  for (const t of $('tiles').children) t.classList.remove('hint', 'no');
+  if (b.textContent !== word[at]) {                 // no losing: a wobble, and after two misses a clue
+    void b.offsetWidth; b.classList.add('no'); sfx.no();
+    if (++wrong >= 2) [...$('tiles').children].find(t => t.textContent === word[at] && !t.classList.contains('used')).classList.add('hint');
+    return;
+  }
+  b.classList.add('used'); sfx.pick(at); at++; wrong = 0; slots();
+  if (at < word.length) return;
+  busy = true; sfx.part(); speak(word); const r = $('pic').getBoundingClientRect(); burst(r.left + r.width / 2, r.top + r.height / 2, 36, 8);
+  queue.shift(); const l = level; setTimeout(() => { if (level === l && busy) nextWord(); }, 1500);
+}
+function win() {
+  const first = !state.prizes[level.id]; state.prizes[level.id] = true; save(); word = '';
+  $('won').firstChild.textContent = first ? 'You won a new sticker!' : 'Brilliant spelling!';
+  $('prize').replaceChildren(picCanvas(level.prize, 520)); show('won'); sfx.tada(); speak(first ? 'Brilliant! You won a new sticker!' : 'Brilliant spelling!');
+  for (let i = 0; i < 5; i++) setTimeout(() => burst(innerWidth * (.15 + .17 * i), innerHeight * .35, 36, 9), i * 200);
+}
+$('more').onclick = () => { sfx.pick(2); pickLevel(); };
+$('hear').onclick = () => speak(word);
+$('qback').onclick = () => { sfx.pick(1); busy = false; if (level) pickLevel(); else { $('quiz').hidden = true; $('home').hidden = false; drawScene(); } };
+addEventListener('keydown', e => { if (!word || $('quiz').hidden || e.ctrlKey || e.metaKey) return; const b = [...$('tiles').children].find(t => t.textContent === e.key.toLowerCase() && !t.classList.contains('used')); if (b) tryLetter(b); });
 
 // ---------- go! ----------
 function start(d) {
