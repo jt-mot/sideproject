@@ -18,7 +18,7 @@ function rustyMouth(c, mood) {
 }
 const rivets = a => a.map(([x, y]) => P(oval(x, y, 9, 10))).join(' ');
 const blob = (x, y, rx, ry, t) => P(bumpy(x, y, rx, ry, 5, 1.35, t));
-FRIENDS.push({ id: 'rusty', name: 'Rusty the Robot', extra: true,
+FRIENDS.push({ id: 'rusty', name: 'Rusty the Robot', by: 'Dad and Izzy', extra: true,
   paint: { limbs: '#b9bccb', feet: '#b9bccb', soles: '#5e3422', body: '#ffb03a', 'body top': '#ff8a2b', head: '#e0283f', rust: '#b9693a', antenna: '#5e3422', dish: '#b9bccb', bolt: '#ffd630', heart: '#ff3b5c', frames: '#5e3422', plate: '#ffb03a', button1: '#3f9dff', button2: '#8fdc5a', button3: '#ffd630', belly: '#b9bccb', shoulder: '#ff8a2b' },
   parts: [
     ['leg', P('M556 1400 L660 1420 L658 1660 L553 1655 Z'), { g: 'limbs', l: P('M556 1475 Q605 1492 658 1478 M556 1530 Q605 1547 658 1533 M555 1585 Q605 1602 658 1588') }],
@@ -47,5 +47,5 @@ FRIENDS.push({ id: 'rusty', name: 'Rusty the Robot', extra: true,
     ['shoulder', P(oval(1047, 1058, 56, 66)), {}],
     ['arm', P('M1024 1050 C1040 985 1112 1000 1152 1066 C1202 1150 1208 1290 1172 1392 L1138 1462 C1110 1500 1050 1490 1044 1440 L1060 1405 C1108 1320 1116 1210 1090 1138 C1070 1105 1034 1110 1024 1050 Z'), { g: 'limbs', l: P('M1076 1098 Q1105 1050 1140 1052 M1096 1142 Q1135 1108 1180 1124 M1108 1198 Q1150 1180 1196 1196 M1106 1262 Q1150 1250 1196 1268 M1094 1330 Q1140 1326 1186 1348 M1060 1406 Q1110 1408 1154 1430 M1078 1440 L1074 1480 M1104 1446 L1102 1486') }],
   ] });
-// the colours from the drawing, as paint-bucket fills
-const rustyPaint = (f, clean) => f.parts.map(([name, , o], r) => ({ k: 'fill', r, c: clean && name === 'rust' ? '#ffe38a' : f.paint[o.g || name] }));
+// the colours from the paper drawing, as paint-bucket fills
+const ownPaint = (f, clean) => f.parts.map(([name, , o], r) => ({ k: 'fill', r, c: clean && name === 'rust' ? '#ffe38a' : f.paint[o.g || name] }));

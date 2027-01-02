@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Unicorn castle</title>
-<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; a kitten too; colour each with a finger to wake them, add stickers and bring the castle's colours back. Splat a grumpy rusty robot with paint to make friends. A bonus spelling game wins more stickers. Pink sunset, storybook castle, glitter and rainbow paint. A digital colouring book.">
+<meta name="claude:search" content="A touch-screen colouring game for young children. Princesses and unicorns are asleep in a grey castle; a kitten too; colour each with a finger to wake them, add stickers and bring the castle's colours back. Splat a grumpy rusty robot with paint to make friends. A hand-drawn princess and robot join in. A bonus spelling game wins more stickers. Pink sunset, storybook castle, glitter and rainbow paint. A digital colouring book.">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Grandstander:wght@600;800&display=swap">
 <link rel="stylesheet" href="style.css">
@@ -63,12 +63,13 @@
   <div id="won" hidden><h2>You won a new sticker!</h2><div id="prize"></div><p>Find it in the sticker tray when you colour.</p><button id="more">Play again</button></div>
 </main>
 
-<div id="hello" class="veil" hidden><div><canvas id="star" width="640" height="800"></canvas><h2 id="hi"></h2><button id="home2">Into the castle!</button></div></div>
+<div id="hello" class="veil" hidden><div><canvas id="star" width="640" height="800"></canvas><h2 id="hi"></h2><p id="by"></p><button id="home2">Into the castle!</button></div></div>
 <div id="ask" class="veil" hidden><div class="card"><h2 id="q"></h2><button id="yes">Yes</button><button id="no" class="soft">No, go back</button></div></div>
 <canvas id="fx" aria-hidden="true"></canvas>
 
 <script src="art.js"></script>
 <script src="rusty.js"></script>
+<script src="isabella.js"></script>
 <script src="stickers.js"></script>
 <script src="spelling.js"></script>
 <script src="meow.js"></script>

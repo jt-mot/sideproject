@@ -98,6 +98,7 @@ function drawPaint(c, f, ops) {
   for (const op of ops) drawOp(c, f, op);
 }
 function drawLines(c, f, awake, w = 9) {
+  w *= f.pen || 1;
   for (const q of f.p) {
     for (const s of q.subs) {
       c.globalCompositeOperation = 'destination-out'; c.fillStyle = '#000'; c.fill(s);
@@ -266,6 +267,8 @@ const open = n >= DOOR_OPENS;
   s += `<path fill="#2f9f86" d="M-1500 1300V1130Q-700 1080 0 1122T1000 1120T2500 1120V1300z"/><path fill="#ffe0b8" d="M428 1133h144q20 50 90 110h-324q70 -60 90 -110z"/>`;
   s += tree(-40, 1180, 1) + tree(1050, 1185, 1.05) + tree(-260, 1200, 1.3, '#26957a') + tree(1310, 1205, 1.3, '#26957a');
   for (let i = 0; i < 46; i++) { const x = -900 + i * 62, y = 1160 + (i * 37) % 62; if (x > 330 && x < 670) continue; s += `<path d="${flower(x, y, 13)}" class="mag${n > i % 8 ? ' on' : ''}" style="--g:#a9d6c8;--c:${['#ff7fb5', '#ffd630', '#fff'][i % 3]}"/><circle cx="${x}" cy="${y}" r="4" fill="#fff6c9"/>`; }
+  const izzy = FRIENDS.find(f => f.id === 'isabella');
+  s += `<g class="win izzy" role="button" tabindex="0" data-i="${FRIENDS.indexOf(izzy)}" aria-label="${izzy.name}"><ellipse cx="352" cy="1229" rx="46" ry="9" fill="#43204a" opacity=".2"/><image class="bob" style="animation-delay:-1s" href="${izzy.thumb}" x="246" y="984" width="200" height="250"/><rect class="frame" x="286" y="984" width="120" height="250" rx="20" fill="transparent" stroke="none" stroke-width="6"/></g>`;
   const rusty = FRIENDS.find(f => f.id === 'rusty');
   s += `<g class="win rusty" role="button" tabindex="0" data-i="${FRIENDS.indexOf(rusty)}" aria-label="${state.robot ? 'Rusty the Robot' : 'Grumpy Rusty the Robot'}"><ellipse cx="668" cy="1226" rx="62" ry="10" fill="#43204a" opacity=".2"/><image class="bob" href="${rusty.thumb}" x="590" y="1034" width="156" height="195"/><rect class="frame" x="590" y="1034" width="156" height="195" rx="20" fill="transparent" stroke="none" stroke-width="6"/>
   ${state.robot ? '' : `<g class="excl"><path d="M736 1040a30 30 0 1 1 22 28l-20 14z" fill="#fff" stroke="#43204a" stroke-width="5"/><path d="M765 1022v22M765 1056v1" stroke="#e0283f" stroke-width="9" stroke-linecap="round"/></g>`}</g>`;
@@ -280,7 +283,7 @@ const open = n >= DOOR_OPENS;
 }
 const thumb = f => {
   const ops = mine(f).ops, robot = f.id === 'rusty';
-  f.thumb = portrait(f, 300, robot ? (state.robot ? true : 'grumpy') : mine(f).awake, undefined, robot && !ops.length ? rustyPaint(f, state.robot) : ops).toDataURL();
+  f.thumb = portrait(f, 300, robot ? (state.robot ? true : 'grumpy') : f.extra || mine(f).awake, undefined, f.extra && !ops.length ? ownPaint(f, state.robot) : ops).toDataURL();
 };
 function openWindow(e) {
   if (e.target.closest?.('.gate')) return openDoor();
@@ -363,7 +366,8 @@ function repaint() {
 }
 function openStudio(f) {
   cur = prepare(f); finished = new Set(); wasReady = false; stroke = null;
-  $('who').textContent = f.name.replace(/ the .*|^Fairy /, ''); $('home').hidden = true; $('studio').hidden = false;
+  $('who').textContent = f.name.replace(/ the .*|^Fairy /, '');
+  if (f.by) { const b = document.createElement('small'); b.textContent = `Drawn by ${f.by}`; $('who').append(b); } $('home').hidden = true; $('studio').hidden = false;
   lc.clearRect(0, 0, W, H); drawLines(lc, f, mine(f).awake);
   $('wake').textContent = mine(f).awake ? 'Ta-da!' : 'Wake up!';
   fillSheet(); repaint(); marks(); greet(f);
@@ -425,7 +429,7 @@ $('wipe').onclick = () => { if (mine(cur).ops.length) ask('Clear this picture an
 $('back').onclick = () => { sfx.pick(1); goHome(); };
 $('wake').onclick = () => {
   const m = mine(cur); m.awake = true; save();
-  portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
+  portrait(cur, 640, true, $('star')); $('hi').textContent = `${cur.name} is awake!`; $('by').textContent = cur.by ? `Drawn by ${cur.by}` : ''; $('hello').hidden = false; $('home2').focus({ preventScroll: true });
   if (cur.meows) { sfx.meow(1.15); setTimeout(sfx.tada, 750); } else sfx.tada();
   speak(`${called(cur)} is awake!`, cur.meows ? 2000 : 0);
   for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.25 + .17 * i), innerHeight * .35, 36, 9), i * 220);
@@ -440,7 +444,7 @@ $('fback').innerHTML = I.castle; $('refight').innerHTML = icon('<path d="M13 2 5
 let fight = null;
 const rustyMan = FRIENDS.find(f => f.id === 'rusty');
 function startFight() {
-  const ops = mine(rustyMan).ops, coat = ops.length ? ops : rustyPaint(rustyMan);
+  const ops = mine(rustyMan).ops, coat = ops.length ? ops : ownPaint(rustyMan);
   fight = { hits: 0, t: 0, balls: [], nuts: [], nextNut: 2.2, shake: 0, step: 0, won: 0, coat, pic: portrait(rustyMan, 640, 'grumpy', undefined, coat), last: performance.now() };
   $('home').classList.add('fighting'); $('fight').hidden = false; $('fend').hidden = true; $('fbar').firstChild.style.width = 0;
   $('fsay').textContent = 'Clank! Clank! I am rusty and grumpy! Splat me with paint!'; $('fsay').hidden = false;
@@ -474,7 +478,7 @@ function land(b) {
   if (f.hits === HITS / 2) { $('fsay').textContent = 'Ooh! That tickles!'; speak('Ooh! That tickles!', 0, 0.4); }
   if (f.hits >= HITS) {
     f.won = .001; f.stop = Math.sin(f.t * .75); f.nuts = []; f.balls = [];
-    f.pic = portrait(rustyMan, 640, true, undefined, mine(rustyMan).ops.length ? f.coat : rustyPaint(rustyMan, true));
+    f.pic = portrait(rustyMan, 640, true, undefined, mine(rustyMan).ops.length ? f.coat : ownPaint(rustyMan, true));
     const first = !state.robot; state.robot = true; save();
     $('fsay').textContent = 'The rust is gone! I feel happy! Will you be my friend?'; sfx.tada(); speak('The rust is gone! I feel happy! Will you be my friend?', 1100, 0.5);
     for (let i = 0; i < 4; i++) setTimeout(() => burst(innerWidth * (.2 + .2 * i), innerHeight * .4, 32, 9), i * 200);
